@@ -6,12 +6,16 @@ files:
   - out/**
 mac:
   category: public.app-category.productivity
-  target: dmg
+  target:
+    target: dmg
+    arch: [arm64, x64]
   # Signed for this machine only. Swap in a Developer ID to distribute it without a warning.
   identity: '-'
   hardenedRuntime: false
 win:
-  target: nsis
+  target:
+    target: nsis
+    arch: [x64]
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true

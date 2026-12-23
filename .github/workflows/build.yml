@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, target: mac }
-          - { os: windows-latest, target: win }
+          - { os: macos-latest, target: mac, app: dist/mac-arm64/Drift.app/Contents/MacOS/Drift }
+          - { os: windows-latest, target: win, app: dist/win-unpacked/Drift.exe }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +26,10 @@ jobs:
       - run: npm test
       - run: npm run test:e2e
       - run: npm run dist:${{ matrix.target }}
+      - name: Test the packaged app
+        run: npx playwright test
+        env:
+          DRIFT_APP: ${{ matrix.app }}
       - uses: actions/upload-artifact@v4
         with:
           name: drift-${{ matrix.target }}

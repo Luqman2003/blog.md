@@ -23,7 +23,8 @@ const test = base.extend<{ drift: Drift; seed: Record<string, string> }>({
       }
     }
     const app = await _electron.launch({
-      args: ['.'],
+      // Set DRIFT_APP to test a packaged app instead of the source tree.
+      ...(process.env.DRIFT_APP ? { executablePath: path.resolve(process.env.DRIFT_APP) } : { args: ['.'] }),
       env: { ...process.env, DRIFT_USER_DATA: path.join(dir, 'data'), DRIFT_LIBRARY: root } as Record<string, string>,
     })
     const page = await app.firstWindow()
