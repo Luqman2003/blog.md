@@ -43,13 +43,16 @@ const command = (drift: Drift, name: string) =>
   drift.app.evaluate(({ BrowserWindow }, c) => BrowserWindow.getAllWindows()[0].webContents.send('command', c), name)
 const row = (page: Page, name: string) => page.getByRole('treeitem', { name, exact: false })
 const editor = (page: Page) => page.locator('.cm-content')
+const scrollTo = (page: Page, heading: string) =>
+  page.locator('.cm-line', { hasText: heading }).evaluate((line) => line.scrollIntoView({ block: 'start' }))
 
 test('first launch opens a welcome post, rendered', async ({ drift: { page } }) => {
   await expect(page.locator('.title')).toHaveValue('Welcome to Drift')
   await expect(page.locator('.md-h2').first()).toHaveText('Just write')
   await page.waitForTimeout(300)
   await page.screenshot({ path: 'test-results/welcome.png' })
-  // The editor only draws what is near the screen.
+  // The editor only draws what is near the screen, so scroll to things before looking for them.
+  await scrollTo(page, 'Lists and tasks')
   await expect(page.locator('.md-checkbox')).toHaveCount(2)
   await page.locator('.page').evaluate((el) => el.scrollTo(0, el.scrollHeight))
   await expect(page.locator('.md-table td').first()).toHaveText('Winter')
@@ -184,6 +187,7 @@ test('symbols come back on the line you are editing', async ({ drift: { page } }
 })
 
 test('ticking a box changes the file', async ({ drift: { page, file } }) => {
+  await scrollTo(page, 'Lists and tasks')
   await page.locator('.md-checkbox').nth(1).click()
   await expect.poll(() => file('Welcome.md')).toContain('- [x] Things to finish')
 })
