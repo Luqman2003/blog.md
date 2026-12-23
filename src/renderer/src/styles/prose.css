@@ -1,0 +1,71 @@
+.editor .cm-editor { outline: 0; font-size: calc(var(--base) * var(--zoom)); }
+.editor .cm-scroller { font-family: var(--sans); line-height: var(--leading); overflow: visible; }
+.editor .cm-content { padding: 0; color: var(--ink-2); caret-color: var(--accent); }
+.editor .cm-line { padding: 0; }
+.editor .cm-placeholder { color: var(--ink-4); }
+
+/* Headings share the mono face; H2 shouts, H3 doesn't. */
+.md-h { font-family: var(--mono); font-weight: 500; font-size: 0.875em; letter-spacing: 0.02em; line-height: 1.5; color: var(--ink); }
+.editor .cm-line.md-h { padding: 22px 0 6px; }
+.editor .cm-line.md-h1 { font: 500 1.67em/1.2 var(--sans); letter-spacing: 0; padding-top: 30px; }
+.editor .cm-line.md-h2 { text-transform: uppercase; padding-top: 40px; }
+.editor .cm-line.md-first { padding-top: 0; }
+.md-h4, .md-h5, .md-h6 { color: var(--ink-2); }
+.editor .md-gap { line-height: 14px; }
+
+.md-strong { font-weight: 600; }
+.md-em { font-style: italic; }
+.md-strike { text-decoration: line-through; color: var(--ink-3); }
+.md-link { text-decoration: underline 1px var(--ink-3); text-underline-offset: 0.2em; }
+.md-link:hover { color: var(--ink); }
+.md-code, .md-table code {
+  font: 0.875em var(--mono); color: var(--ink); padding: 1px 4px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent); border: 1px solid var(--line-soft);
+}
+
+.editor .md-li { --step: 1.25em; padding-left: calc((var(--depth) + 1) * var(--step)); text-indent: calc(-1 * var(--step)); }
+.md-bullet { display: inline-block; min-width: var(--step); padding-right: 0.35em; text-indent: 0; }
+.md-checkbox {
+  appearance: none; width: 0.8em; height: 0.8em; margin: 0; vertical-align: -0.05em; cursor: pointer;
+  border: 1px solid var(--ink-3); background: transparent;
+}
+.md-checkbox:checked { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--bg); }
+.md-done { color: var(--ink-3); text-decoration: line-through; }
+.editor .md-quote { border-left: 1px solid var(--accent); padding-left: 20px; color: var(--ink); }
+.md-rule { display: block; border-top: 1px solid var(--line-soft); margin: 0.85em 0; }
+
+/* Code blocks: a bordered panel with its language and a copy button on top. */
+.editor .md-pre {
+  font: 0.75em/1.75 var(--mono); color: var(--ink-2); background: var(--bg-raised);
+  padding: 0 16px; border: solid var(--line-soft); border-width: 0 1px;
+}
+.editor .md-pre-top { border-top-width: 1px; border-bottom-width: 1px; padding: 8px 16px; font-size: 0.6667em; }
+.editor .md-pre-top + .md-pre { padding-top: 14px; }
+.editor .md-pre-last { border-bottom-width: 1px; padding-bottom: 14px; }
+.editor .md-pre-end { padding-bottom: 0; line-height: 1.2; }
+.md-code-header { display: inline-flex; width: 100%; vertical-align: top; justify-content: space-between; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink); }
+.md-code-header button { color: var(--ink-3); text-transform: uppercase; }
+.md-code-header button:hover { color: var(--ink); }
+
+.md-figure { display: block; border: 1px solid var(--line-soft); }
+.md-figure img { display: block; width: 100%; }
+.md-caption { display: block; padding: 10px 16px; font-size: 0.875em; line-height: 1.6; color: var(--ink-3); border-top: 1px solid var(--line-soft); }
+.md-figure.missing { padding: 16px; font: 0.75em var(--mono); color: var(--ink-3); }
+
+.md-table { border: 1px solid var(--line-soft); overflow-x: auto; cursor: text; }
+.md-table table { width: 100%; border-collapse: collapse; }
+.md-table th {
+  font: 400 0.6667em/1.5 var(--mono); letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink-3);
+  padding: 10px 16px 8px; border-bottom: 1px solid var(--line);
+}
+.md-table td { font-size: 0.875em; line-height: 1.5; padding: 8px 16px; }
+.md-table tr + tr td { border-top: 1px solid var(--line-soft); }
+.editor .md-table-source { font: 0.75em/1.75 var(--mono); }
+
+/* Find */
+.editor .cm-panels { position: sticky; top: 0; background: var(--bg-raised); color: var(--ink-2); border: 1px solid var(--line-soft); z-index: 2; }
+.editor .cm-search { font: 12px var(--mono) !important; padding: 10px 12px !important; }
+.editor .cm-search .cm-textfield { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); padding: 4px 6px; }
+.editor .cm-search .cm-button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); padding: 3px 8px; }
+.editor .cm-searchMatch { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.editor .cm-searchMatch-selected { background: var(--accent); color: var(--bg); }

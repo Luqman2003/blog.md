@@ -1,0 +1,22 @@
+/* The Claude style is built on a mono typeface and drawn corners. The others share this plainer frame. */
+.app:not([data-style='claude']) {
+  & .nav, & .sidebar, & .add-header { font-family: var(--sans); letter-spacing: 0; }
+  & .nav, & .nav-item, & .sidebar h2, & .stats { text-transform: none; letter-spacing: 0; }
+  & .nav-item { text-transform: capitalize; }
+  & .nav-item i { color: var(--ink-4); font-size: 0.9em; }
+  & .row i, & .post-header dd::before { display: none; }
+  & .row { color: var(--ink-3); }
+  & .row:hover, & .row.active, & .row[aria-selected='true'] { color: var(--ink); }
+  & .row[aria-selected='true'], & .row.active { font-weight: 500; }
+  & .tile, & .post-header dt { display: none; }
+  & .progress > div, & .progress > div > div { height: 2px; background: currentColor; }
+
+  /* The details become one line, each as wide as what is in it. */
+  & .post-header dl { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+  & .post-header dd input { width: auto; field-sizing: content; }
+  & .md-table th { font-family: var(--sans); font-size: 13px; text-transform: none; letter-spacing: 0; }
+  & .md-code-header { text-transform: none; letter-spacing: 0; color: var(--ink-3); font-family: var(--sans); font-size: 12px; }
+  & .md-code-header button { text-transform: none; }
+  & .notice button { font-family: var(--sans); text-transform: none; font-size: 14px; }
+}
+.app:not([data-style='claude']) .post-header dd ::placeholder { text-transform: capitalize; }

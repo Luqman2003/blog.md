@@ -1,0 +1,19 @@
+appId: app.drift.writer
+productName: Drift
+directories:
+  output: dist
+files:
+  - out/**
+mac:
+  category: public.app-category.productivity
+  target: dmg
+  # Signed for this machine only. Swap in a Developer ID to distribute it without a warning.
+  identity: '-'
+  hardenedRuntime: false
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+publish: null

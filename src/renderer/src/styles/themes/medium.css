@@ -1,0 +1,84 @@
+/*
+ * Measured from a Medium story. Source Serif is the open release of the face
+ * Medium sets its text in; Inter stands in for Söhne.
+ */
+[data-style='medium'] {
+  --sans: 'Inter Variable', system-ui, sans-serif;
+  --serif: 'Source Serif 4 Variable', Georgia, serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --measure: 680px;
+  --base: 20px;
+  --leading: 1.6;
+  --selection-ink: var(--ink);
+  --small: 13px;
+  --tiny: 12px;
+  --weather-accent: #d08a3c;
+}
+[data-style='medium'][data-scheme='light'] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-raised: #f9f9f9;
+  --ink: #242424;
+  --ink-2: #242424;
+  --ink-3: #6b6b6b;
+  --ink-4: #a8a8a8;
+  --line: #0000002b;
+  --line-soft: #00000014;
+  --accent: #1a8917;
+  --selection: #d4ecd2;
+  --weather-ink: #a8a8a8;
+  --weather-opacity: 0.5;
+  --syn-blue: #1c46a0;
+  --syn-cyan: #24707c;
+  --syn-green: #3b7a24;
+  --syn-purple: #a0288f;
+}
+[data-style='medium'][data-scheme='dark'] {
+  color-scheme: dark;
+  --bg: #171717;
+  --bg-raised: #1f1f1f;
+  --ink: #e5e5e5;
+  --ink-2: #e5e5e5;
+  --ink-3: #b3b3b3;
+  --ink-4: #6f6f6f;
+  --line: #ffffff2e;
+  --line-soft: #ffffff17;
+  --accent: #4fb04b;
+  --selection: #2c5a2a;
+  --weather-ink: #8a8a8a;
+  --weather-opacity: 0.4;
+  --syn-blue: #8fb4ff;
+  --syn-cyan: #7fd0dc;
+  --syn-green: #a9d88f;
+  --syn-purple: #e29bd6;
+}
+[data-style='medium'] .logo { color: var(--ink); }
+[data-style='medium'] .solid { border-radius: 99px; }
+
+/* Bold title, grey subtitle, then a quiet byline between two rules. */
+[data-style='medium'] .title { font: 700 42px/1.24 var(--sans); letter-spacing: -0.011em; }
+[data-style='medium'] .standfirst { margin-top: 12px !important; font: 400 22px/28px var(--sans); color: var(--ink-3); }
+[data-style='medium'] .post-header { padding-bottom: 0; margin-bottom: 40px; }
+[data-style='medium'] .post-header::after { content: none; }
+[data-style='medium'] .post-header dl { margin-top: 32px; padding: 12px 0; border: solid var(--line-soft); border-width: 1px 0; }
+[data-style='medium'] .post-header dd { font-size: 14px; }
+
+[data-style='medium'] .editor .cm-scroller { font-family: var(--serif); letter-spacing: -0.003em; }
+[data-style='medium'] .editor .md-gap { line-height: 32px; }
+[data-style='medium'] .editor .md-h { font-family: var(--sans); letter-spacing: -0.016em; }
+[data-style='medium'] .editor .cm-line.md-h1 { font: 700 1.6em/1.2 var(--sans); padding: 28px 0 0; }
+[data-style='medium'] .editor .cm-line.md-h2 { font: 600 1.2em/1.25 var(--sans); text-transform: none; padding: 22px 0 0; }
+[data-style='medium'] .editor .cm-line.md-h3 { font: 600 1em/1.3 var(--sans); padding: 14px 0 0; }
+[data-style='medium'] .editor .cm-line.md-first { padding-top: 0; }
+/* A heading sits right on top of its paragraph, so the gap after it is small. */
+[data-style='medium'] .editor .md-h + .md-gap { line-height: 8px; }
+[data-style='medium'] .md-strong { font-weight: 700; }
+[data-style='medium'] .md-link { text-decoration-color: currentColor; }
+[data-style='medium'] .editor .md-quote { border-left: 3px solid var(--ink); font-style: italic; }
+[data-style='medium'] .md-code { background: color-mix(in srgb, var(--ink) 5%, transparent); border: 0; border-radius: 3px; }
+/* Section breaks are three dots. */
+[data-style='medium'] .md-rule { border: 0; margin: 0.4em 0; text-align: center; }
+[data-style='medium'] .md-rule::before { content: '···'; font-size: 1.5em; line-height: 1; letter-spacing: 0.6em; margin-right: -0.6em; color: var(--ink); }
+[data-style='medium'] .md-table { font-family: var(--sans); }
+[data-style='medium'] .md-figure { border: 0; }
+[data-style='medium'] .md-caption { border: 0; text-align: center; font: 400 14px/20px var(--sans); }
