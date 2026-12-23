@@ -4,6 +4,21 @@ A quiet markdown writing app for macOS and Windows, with a real file tree, a fre
 
 ![Drift in winter](docs/winter.png)
 
+## Download
+
+Get the latest version from the [releases page](https://github.com/Luqman2003/drift/releases/latest).
+
+| Your computer | File |
+| --- | --- |
+| Mac with Apple silicon (M1 or newer) | `mac-arm64.dmg` |
+| Mac with an Intel chip | `mac-x64.dmg` |
+| Windows | `win-x64.exe` |
+
+Drift isn't signed with a paid certificate, so your computer will warn you the first time.
+
+- **Mac:** drag Drift into Applications and open it once. When macOS blocks it, go to System Settings → Privacy & Security, scroll down and choose **Open Anyway**.
+- **Windows:** if SmartScreen appears, choose **More info**, then **Run anyway**.
+
 ## What it does
 
 - **Freewriting.** Start the timer and everything but the page fades. Turn deleting off and the only way is forward.
@@ -41,7 +56,7 @@ Use Ctrl in place of ⌘ on Windows.
 
 In the tree, use the arrow keys, F2 to rename, and right-click for everything else.
 
-## Run it
+## Run it from source
 
 Needs Node 22.12 or newer.
 
@@ -51,8 +66,6 @@ npm run dev
 ```
 
 `npm test` runs the unit tests and `npm run test:e2e` drives the real app against a temporary folder. `npm run dist:mac` and `npm run dist:win` make installers in `dist/`.
-
-The builds aren't signed with a paid certificate, so macOS and Windows will warn the first time someone opens a downloaded copy.
 
 ## Adding a style
 
