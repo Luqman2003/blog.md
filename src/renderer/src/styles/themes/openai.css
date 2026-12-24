@@ -63,7 +63,8 @@
 [data-style='openai'] .post-header dd { font-size: 14px; font-weight: 500; }
 [data-style='openai'] .post-header div:not(.published) dd { color: var(--ink-3); }
 [data-style='openai'] .post-header .published { order: -1; }
-[data-style='openai'] .title { font: 500 clamp(38px, 4.67vw, 60px)/1.02 var(--sans); letter-spacing: -0.02em; text-align: center; }
+/* Lines this tight cut off the tails of letters, so the padding gives them room. */
+[data-style='openai'] .title { font: 500 clamp(38px, 4.67vw, 60px)/1.02 var(--sans); letter-spacing: -0.02em; text-align: center; padding-block: 0.15em; margin-block: -0.15em; }
 [data-style='openai'] .standfirst { margin: 24px auto 0 !important; max-width: 460px; font-size: 17px; line-height: 1.54; letter-spacing: -0.01em; color: var(--ink); text-align: center; }
 
 [data-style='openai'] .editor .cm-scroller { letter-spacing: -0.01em; }

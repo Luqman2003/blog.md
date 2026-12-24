@@ -3,7 +3,6 @@ import { composePost, getMeta } from '../../shared/frontmatter'
 import { STYLES, styleNamed } from '../../shared/styles'
 import { countWords, minutesToRead, outline } from '../../shared/text'
 import type { Command, Settings, Weather as WeatherSetting } from '../../shared/types'
-import { ChatMenu } from './components/ChatMenu'
 import { FileTree, parentOf, type TreeActions } from './components/FileTree'
 import { PostHeader } from './components/PostHeader'
 import { SidebarButton } from './components/SidebarButton'
@@ -191,7 +190,6 @@ export function App({ initial }: { initial: Settings }) {
         <NavItem hotkey="E" label={settings.weather === 'auto' ? `Auto ${season}` : settings.weather === 'off' ? 'Clear' : settings.weather} onClick={commands.weather} />
         <NavItem hotkey="J" label={style.name} onClick={commands.style} />
         <NavItem hotkey="L" label={settings.scheme} onClick={commands.scheme} />
-        <ChatMenu text={post ? `${title}\n\n${body}` : ''} words={words} />
       </nav>
 
       <aside className="sidebar chrome" inert={!settings.sidebar}>

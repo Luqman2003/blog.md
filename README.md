@@ -2,7 +2,7 @@
 
 A quiet markdown writing app for macOS and Windows, with a real file tree, a freewriting timer, and weather that follows the seasons.
 
-![blog.md in winter](docs/winter.png)
+![Writing in blog.md: the window fades while the timer runs, then the seasons and styles change](docs/demo.gif)
 
 ## Download
 
@@ -27,11 +27,10 @@ blog.md used to be called Drift. It picks up your settings and keeps using the s
 - **Safe saving.** Entries save as you type. If another app changes a file you are editing, blog.md asks before replacing either version.
 - **Seasons.** Snow in winter, a meadow in spring that grows with your word count, fireflies in summer, leaves in autumn. All at 12 frames a second, on purpose.
 - **Three styles.** Write in the look of the Claude, Medium or OpenAI blog, each in light and dark. While the app is open its icon changes to match.
-- **Talk it over.** Copies your entry with a prompt and opens Claude or ChatGPT to paste it into.
 
-| Spring | Summer | Autumn |
-| --- | --- | --- |
-| ![](docs/spring.png) | ![](docs/summer.png) | ![](docs/autumn.png) |
+| Winter | Spring | Summer | Autumn |
+| --- | --- | --- | --- |
+| ![](docs/winter.png) | ![](docs/spring.png) | ![](docs/summer.png) | ![](docs/autumn.png) |
 
 | Medium style | OpenAI style |
 | --- | --- |
@@ -65,7 +64,7 @@ npm install
 npm run dev
 ```
 
-`npm test` runs the unit tests and `npm run test:e2e` drives the real app against a temporary folder. `npm run dist:mac` and `npm run dist:win` make installers in `dist/`.
+`npm test` runs the unit tests and `npm run test:e2e` drives the real app against a temporary folder. `npm run dist:mac` and `npm run dist:win` make installers in `dist/`. `npm run demo` records the video and pictures on this page (it needs ffmpeg).
 
 ## Adding a style
 

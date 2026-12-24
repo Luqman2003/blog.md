@@ -1,7 +1,7 @@
 {
   "name": "blog.md",
   "productName": "blog.md",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "A quiet markdown writing app with a real file tree, a freewriting timer and weather that follows the seasons.",
   "license": "MIT",
   "main": "./out/main/index.js",
@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:e2e": "electron-vite build && playwright test",
     "icon": "node scripts/make-icon.mjs",
+    "demo": "electron-vite build && node scripts/record-demo.mjs",
     "dist:mac": "electron-vite build && electron-builder --mac",
     "release:mac": "scripts/release-mac.sh",
     "dist:win": "electron-vite build && electron-builder --win"

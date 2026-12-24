@@ -218,6 +218,8 @@ test('styles change the page, survive scrolling and are remembered', async ({ bl
     await command(blog, 'style')
     await expect(page.locator('.app')).toHaveAttribute('data-style', id)
     seen.push(await look())
+    // The whole title shows, tails of letters included, without needing to scroll.
+    expect(await page.locator('.title').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
     for (const scheme of ['light', 'dark']) {
       await command(blog, 'scheme')
       await expect(page.locator('.app')).toHaveAttribute('data-scheme', scheme)
