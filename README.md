@@ -14,10 +14,8 @@ Get the latest version from the [releases page](https://github.com/Luqman2003/bl
 | Mac with an Intel chip | `mac-x64.dmg` |
 | Windows | `win-x64.exe` |
 
-blog.md isn't signed with a paid certificate, so your computer will warn you the first time.
-
-- **Mac:** drag blog.md into Applications and open it once. When macOS blocks it, go to System Settings → Privacy & Security, scroll down and choose **Open Anyway**.
-- **Windows:** if SmartScreen appears, choose **More info**, then **Run anyway**.
+- **Mac:** drag blog.md into Applications. It is signed and notarized by Apple.
+- **Windows:** it isn't signed with a Windows certificate, so SmartScreen may warn you the first time. Choose **More info**, then **Run anyway**.
 
 blog.md used to be called Drift. It picks up your settings and keeps using the same folder; on a Mac, delete the old Drift app once you've switched.
 

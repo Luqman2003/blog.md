@@ -1,0 +1,9 @@
+# The public Mac build: signed with a Developer ID and notarized by Apple. See scripts/release-mac.sh.
+extends: electron-builder.yml
+mac:
+  identity: Luqman Shibly (WMYQ9VKQQD)
+  hardenedRuntime: true
+  notarize: true
+dmg:
+  sign: true
+forceCodeSigning: true
