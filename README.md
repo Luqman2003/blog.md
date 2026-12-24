@@ -26,7 +26,7 @@ Drift isn't signed with a paid certificate, so your computer will warn you the f
 - **Markdown in place.** Headings, lists, tasks, quotes, tables, images and highlighted code render as you write. The symbols come back on the line you are editing.
 - **Safe saving.** Entries save as you type. If another app changes a file you are editing, Drift asks before replacing either version.
 - **Seasons.** Snow in winter, a meadow in spring that grows with your word count, fireflies in summer, leaves in autumn. All at 12 frames a second, on purpose.
-- **Three styles.** Write in the look of the Claude, Medium or OpenAI blog, each in light and dark. The app icon changes to match while Drift is open.
+- **Three styles.** Write in the look of the Claude, Medium or OpenAI blog, each in light and dark. The app icon goes dark with the page while Drift is open.
 - **Talk it over.** Copies your entry with a prompt and opens Claude or ChatGPT to paste it into.
 
 | Spring | Summer | Autumn |
@@ -69,7 +69,7 @@ npm run dev
 
 ## Adding a style
 
-A style is one CSS file: variables first, then any rules of its own. Copy one from [`styles/themes`](src/renderer/src/styles/themes), change its `data-style` name, import it in `main.tsx` and list it in [`shared/styles.ts`](src/shared/styles.ts). Then draw its pen nib in [`shared/marks.ts`](src/shared/marks.ts), run `npm run icon` and add the picture to `ICONS` in `main/index.ts`.
+A style is one CSS file: variables first, then any rules of its own. Copy one from [`styles/themes`](src/renderer/src/styles/themes), change its `data-style` name, import it in `main.tsx` and list it in [`shared/styles.ts`](src/shared/styles.ts).
 
 ## Credits
 

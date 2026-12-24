@@ -178,7 +178,7 @@ export function App({ initial }: { initial: Settings }) {
 
       <nav className="nav chrome">
         <button type="button" className="logo" title={`Show or hide files (${KEY}\\)`} aria-label="Show or hide files" onClick={commands.sidebar}>
-          <Logo style={style.id} />
+          <Logo scheme={settings.scheme} />
         </button>
         <NavItem hotkey="N" label="New" onClick={commands.new} />
         <button

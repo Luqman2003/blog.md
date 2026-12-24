@@ -47,7 +47,6 @@
   --syn-green: #92dba2;
   --syn-purple: #d6a0f5;
 }
-[data-style='openai'] .logo { color: var(--ink); }
 [data-style='openai'] .solid { border-radius: 99px; font-size: 14px; font-weight: 500; }
 [data-style='openai'] .chat-menu, [data-style='openai'] .notice { border-radius: 8px; }
 

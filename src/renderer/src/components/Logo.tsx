@@ -1,8 +1,18 @@
-import { MARKS } from '../../../shared/marks'
+import { DRIFT, MARK, TILE } from '../../../shared/mark'
+import type { Scheme } from '../../../shared/types'
 
-/** The pen nib, drawn the way the current style would draw it. */
-export function Logo({ style }: { style: string }) {
-  const { viewBox, art } = MARKS[style].logo
-  // The art is a constant from our own source, shared with the script that makes the app icons.
-  return <svg viewBox={viewBox} aria-hidden="true" dangerouslySetInnerHTML={{ __html: art }} />
+/** The app icon, in the page's light or dark version. */
+export function Logo({ scheme }: { scheme: Scheme }) {
+  const { sky, drift } = MARK[scheme]
+  return (
+    <svg viewBox={`${TILE.x} ${TILE.y} ${TILE.width} ${TILE.height}`} aria-hidden="true">
+      <clipPath id="tile">
+        <rect {...TILE} />
+      </clipPath>
+      <g clipPath="url(#tile)">
+        <rect width="1024" height="1024" fill={sky} />
+        <path d={DRIFT} fill={drift} />
+      </g>
+    </svg>
+  )
 }

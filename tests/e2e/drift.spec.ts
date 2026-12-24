@@ -239,7 +239,7 @@ test('styles change the page, survive scrolling and are remembered', async ({ dr
   await expect(page.locator('.app')).toHaveAttribute('data-style', 'claude')
 })
 
-test('the app icon and logo follow the style', async ({ drift }) => {
+test('the app icon and logo follow light and dark', async ({ drift }) => {
   const { app, page } = drift
   // Record what is handed to the Dock or taskbar, which can't be read back.
   await app.evaluate(({ app, BrowserWindow }) => {
@@ -251,15 +251,16 @@ test('the app icon and logo follow the style', async ({ drift }) => {
       original(icon)
     }) as never
   })
-  const logos = new Set([await page.locator('.logo').innerHTML()])
-  for (const id of ['medium', 'openai', 'claude']) {
-    await command(drift, 'style')
-    await expect(page.locator('.app')).toHaveAttribute('data-style', id)
-    logos.add(await page.locator('.logo').innerHTML())
-  }
-  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { icons: string[] }).icons.length)).toBe(3)
+  const logo = page.locator('.logo')
+  const dark = await logo.innerHTML()
+  await command(drift, 'scheme')
+  await expect(page.locator('.app')).toHaveAttribute('data-scheme', 'light')
+  expect(await logo.innerHTML()).not.toBe(dark)
+  await command(drift, 'scheme')
+  await expect(page.locator('.app')).toHaveAttribute('data-scheme', 'dark')
+  expect(await logo.innerHTML()).toBe(dark)
+  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { icons: string[] }).icons.length)).toBe(2)
   const icons = await app.evaluate(() => (globalThis as unknown as { icons: string[] }).icons)
   expect(icons).not.toContain('empty')
-  expect(new Set(icons).size).toBe(3)
-  expect(logos.size).toBe(3)
+  expect(new Set(icons).size).toBe(2)
 })

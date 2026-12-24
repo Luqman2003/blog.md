@@ -52,7 +52,6 @@
   --syn-green: #a9d88f;
   --syn-purple: #e29bd6;
 }
-[data-style='medium'] .logo { color: var(--ink); }
 [data-style='medium'] .solid { border-radius: 99px; }
 
 /* Bold title, grey subtitle, then a quiet byline between two rules. */

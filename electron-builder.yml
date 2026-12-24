@@ -5,6 +5,7 @@ directories:
 files:
   - out/**
 mac:
+  icon: build/icon.icon
   category: public.app-category.productivity
   target:
     target: dmg

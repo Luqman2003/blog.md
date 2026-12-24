@@ -4,9 +4,8 @@ import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, screen, shell } from 'electron'
 import type { Command, MenuItem, Settings, TreeNode } from '../shared/types'
 import { styleNamed } from '../shared/styles'
-import claudeIcon from './icons/claude.png?asset'
-import mediumIcon from './icons/medium.png?asset'
-import openaiIcon from './icons/openai.png?asset'
+import darkIcon from './icons/dark.png?asset'
+import lightIcon from './icons/light.png?asset'
 import { canWrite, Library } from './library'
 import { SettingsFile } from './settings'
 import { WELCOME } from './welcome'
@@ -52,14 +51,12 @@ function prepareLibrary(): void {
 
 const background = (): string => styleNamed(settings.value.style).background[settings.value.scheme]
 
-const ICONS: Record<string, string> = { claude: claudeIcon, medium: mediumIcon, openai: openaiIcon }
-
 /**
- * Matches the Dock or taskbar icon to the style. This lasts while Drift is open;
+ * Matches the Dock or taskbar icon to light or dark. This lasts while Drift is open;
  * the icon on the installed app is part of its signed bundle and stays put.
  */
 function applyIcon(): void {
-  const icon = nativeImage.createFromPath(ICONS[styleNamed(settings.value.style).id])
+  const icon = nativeImage.createFromPath(settings.value.scheme === 'dark' ? darkIcon : lightIcon)
   if (isMac) app.dock?.setIcon(icon)
   else window?.setIcon(icon)
 }
@@ -236,7 +233,7 @@ function handleIpc(): void {
     const { root: _root, ...safe } = patch // The folder only changes through the picker.
     settings.update(safe)
     if (safe.scheme || safe.style) applyScheme()
-    if (safe.style) applyIcon()
+    if (safe.scheme) applyIcon()
   })
   ipcMain.handle('context-menu', (_e, items: MenuItem[]) =>
     new Promise<string | null>((resolve) => {

@@ -1,4 +1,5 @@
-// Renders shared/marks.ts to PNG: one icon per style for the running app, plus build/icon.png for the installers.
+// Renders shared/mark.ts to PNG: light and dark icons for the running app, build/icon.png for Windows and
+// build/icon.icon for macOS, which holds both versions so the system can pick one while Drift is closed.
 // Run with `npm run icon`. It starts itself a second time inside Electron, which does the drawing.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -7,14 +8,39 @@ import { fileURLToPath } from 'node:url'
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url))
 
 if (!process.versions.electron) {
-  const { MARKS } = await import('../src/shared/marks.ts')
+  const { DRIFT, MARK, TILE } = await import('../src/shared/mark.ts')
   const { default: electron } = await import('electron')
-  const pages = Object.entries(MARKS).map(([id, { background, icon }]) => {
-    // A white tile needs a faint edge or it disappears on a light desktop.
-    const edge = background === '#ffffff' ? '<rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="4"/>' : ''
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="100%"><clipPath id="c"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath><g clip-path="url(#c)"><rect width="1024" height="1024" fill="${background}"/>${icon}</g>${edge}</svg>`
-    return [id, svg]
-  })
+  const tile = Object.entries(TILE).map(([name, value]) => `${name}="${value}"`).join(' ')
+  const pages = Object.entries(MARK).map(([scheme, { sky, drift }]) => [
+    scheme,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><clipPath id="c"><rect ${tile}/></clipPath><g clip-path="url(#c)"><rect width="1024" height="1024" fill="${sky}"/><path d="${DRIFT}" fill="${drift}"/></g></svg>`,
+  ])
+  const solid = (hex) => ({ solid: `srgb:${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(5)).join(',')},1.00000` })
+  const fills = (part) => [{ value: solid(MARK.light[part]) }, { appearance: 'dark', value: solid(MARK.dark[part]) }]
+  mkdirSync(at('build/icon.icon/Assets'), { recursive: true })
+  // macOS cuts the rounded corners itself, so this one fills the whole square.
+  writeFileSync(
+    at('build/icon.icon/Assets/drift.svg'),
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${TILE.x} ${TILE.y} ${TILE.width} ${TILE.height}" width="1024" height="1024"><path d="${DRIFT}"/></svg>\n`,
+  )
+  writeFileSync(
+    at('build/icon.icon/icon.json'),
+    `${JSON.stringify(
+      {
+        'fill-specializations': fills('sky'),
+        groups: [
+          {
+            layers: [{ name: 'drift', 'image-name': 'drift.svg', glass: false, 'fill-specializations': fills('drift') }],
+            shadow: { kind: 'none', opacity: 0.5 },
+            translucency: { enabled: false, value: 0.5 },
+          },
+        ],
+        'supported-platforms': { squares: ['macOS'] },
+      },
+      null,
+      2,
+    )}\n`,
+  )
   const { status } = spawnSync(electron, [fileURLToPath(import.meta.url)], { stdio: ['ignore', 'inherit', 'ignore'], timeout: 30_000, env: { ...process.env, DRIFT_ICONS: JSON.stringify(pages) } })
   process.exit(status ?? 1)
 }
@@ -34,7 +60,7 @@ async function draw() {
   for (const [id, svg] of JSON.parse(process.env.DRIFT_ICONS)) {
     const render = (size) => window.webContents.executeJavaScript(`(async () => {
       const image = new Image()
-      image.src = 'data:image/svg+xml,' + encodeURIComponent(${JSON.stringify(svg.replace('width="100%"', 'width="1024" height="1024"'))})
+      image.src = 'data:image/svg+xml,' + encodeURIComponent(${JSON.stringify(svg)})
       await image.decode()
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = ${size}
@@ -42,6 +68,6 @@ async function draw() {
       return canvas.toDataURL().split(',')[1]
     })()`)
     writeFileSync(at(`src/main/icons/${id}.png`), Buffer.from(await render(512), 'base64'))
-    if (id === 'claude') writeFileSync(at('build/icon.png'), Buffer.from(await render(1024), 'base64'))
+    if (id === 'light') writeFileSync(at('build/icon.png'), Buffer.from(await render(1024), 'base64'))
   }
 }

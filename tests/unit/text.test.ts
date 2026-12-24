@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { composePost, getMeta, parsePost, setMeta } from '../../src/shared/frontmatter'
-import { MARKS } from '../../src/shared/marks'
 import { STYLES } from '../../src/shared/styles'
 import { countWords, fileNameFrom, outline } from '../../src/shared/text'
 import { resolveImage } from '../../src/renderer/src/editor/links'
@@ -67,8 +66,4 @@ it.each(STYLES)('the $name window is painted the same color as its page', ({ id,
     const block = css.split(`[data-style='${id}'][data-scheme='${scheme}'] {`)[1].split('}')[0]
     expect(/--bg: (.+);/.exec(block)![1]).toBe(color)
   }
-})
-
-it('every style has a pen nib', () => {
-  expect(Object.keys(MARKS)).toEqual(STYLES.map((style) => style.id))
 })
