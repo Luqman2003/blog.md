@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { _electron, expect, test as base, type ElectronApplication, type Page } from '@playwright/test'
 
-interface Drift {
+interface Blog {
   app: ElectronApplication
   page: Page
   root: string
@@ -11,10 +11,10 @@ interface Drift {
   file(name: string): string
 }
 
-const test = base.extend<{ drift: Drift; seed: Record<string, string> }>({
+const test = base.extend<{ blog: Blog; seed: Record<string, string> }>({
   seed: [{}, { option: true }],
-  drift: async ({ seed }, use) => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'drift-e2e-'))
+  blog: async ({ seed }, use) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'blog-e2e-'))
     const root = path.join(dir, 'library')
     if (Object.keys(seed).length) {
       for (const [name, text] of Object.entries(seed)) {
@@ -23,9 +23,9 @@ const test = base.extend<{ drift: Drift; seed: Record<string, string> }>({
       }
     }
     const app = await _electron.launch({
-      // Set DRIFT_APP to test a packaged app instead of the source tree.
-      ...(process.env.DRIFT_APP ? { executablePath: path.resolve(process.env.DRIFT_APP) } : { args: ['.'] }),
-      env: { ...process.env, DRIFT_USER_DATA: path.join(dir, 'data'), DRIFT_LIBRARY: root } as Record<string, string>,
+      // Set BLOG_APP to test a packaged app instead of the source tree.
+      ...(process.env.BLOG_APP ? { executablePath: path.resolve(process.env.BLOG_APP) } : { args: ['.'] }),
+      env: { ...process.env, BLOG_USER_DATA: path.join(dir, 'data'), BLOG_LIBRARY: root } as Record<string, string>,
     })
     const page = await app.firstWindow()
     const errors: string[] = []
@@ -39,15 +39,15 @@ const test = base.extend<{ drift: Drift; seed: Record<string, string> }>({
   },
 })
 
-const command = (drift: Drift, name: string) =>
-  drift.app.evaluate(({ BrowserWindow }, c) => BrowserWindow.getAllWindows()[0].webContents.send('command', c), name)
+const command = (blog: Blog, name: string) =>
+  blog.app.evaluate(({ BrowserWindow }, c) => BrowserWindow.getAllWindows()[0].webContents.send('command', c), name)
 const row = (page: Page, name: string) => page.getByRole('treeitem', { name, exact: false })
 const editor = (page: Page) => page.locator('.cm-content')
 const scrollTo = (page: Page, heading: string) =>
   page.locator('.cm-line', { hasText: heading }).evaluate((line) => line.scrollIntoView({ block: 'start' }))
 
-test('first launch opens a welcome post, rendered', async ({ drift: { page } }) => {
-  await expect(page.locator('.title')).toHaveValue('Welcome to Drift')
+test('first launch opens a welcome post, rendered', async ({ blog: { page } }) => {
+  await expect(page.locator('.title')).toHaveValue('Welcome to blog.md')
   await expect(page.locator('.md-h2').first()).toHaveText('Just write')
   await page.waitForTimeout(300)
   await page.screenshot({ path: 'test-results/welcome.png' })
@@ -60,9 +60,9 @@ test('first launch opens a welcome post, rendered', async ({ drift: { page } }) 
   await page.screenshot({ path: 'test-results/welcome-end.png' })
 })
 
-test('a new entry saves itself and takes its title as a file name', async ({ drift }) => {
-  const { page, root, file } = drift
-  await command(drift, 'new')
+test('a new entry saves itself and takes its title as a file name', async ({ blog }) => {
+  const { page, root, file } = blog
+  await command(blog, 'new')
   await expect(page.locator('.title')).toBeFocused()
   await page.keyboard.type('Snow: day one')
   await page.keyboard.press('Enter')
@@ -75,8 +75,8 @@ test('a new entry saves itself and takes its title as a file name', async ({ dri
   expect(readdirSync(root).filter((n) => n.startsWith('Untitled'))).toEqual([])
 })
 
-test('typing right before closing the window is kept', async ({ drift }) => {
-  const { page, app, file } = drift
+test('typing right before closing the window is kept', async ({ blog }) => {
+  const { page, app, file } = blog
   await editor(page).click()
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type('last words')
@@ -87,7 +87,7 @@ test('typing right before closing the window is kept', async ({ drift }) => {
 test.describe('with files', () => {
   test.use({ seed: { 'one.md': '# One\n\nfirst', 'two.md': 'second', 'posts/deep/three.md': 'third', 'win.md': 'a\r\nb' } })
 
-  test('folders open, and switching files saves the one you left', async ({ drift: { page, file } }) => {
+  test('folders open, and switching files saves the one you left', async ({ blog: { page, file } }) => {
     await row(page, 'posts').click()
     await row(page, 'deep').click()
     await row(page, 'three').click()
@@ -103,7 +103,7 @@ test.describe('with files', () => {
     expect(file('two.md')).toBe('second')
   })
 
-  test('renaming a folder keeps the open file open and saving', async ({ drift: { page, root, file } }) => {
+  test('renaming a folder keeps the open file open and saving', async ({ blog: { page, root, file } }) => {
     await row(page, 'posts').click()
     await row(page, 'deep').click()
     await row(page, 'three').click()
@@ -119,13 +119,13 @@ test.describe('with files', () => {
     expect(existsSync(path.join(root, 'posts'))).toBe(false)
   })
 
-  test('dragging a file into a folder moves it', async ({ drift: { page, root } }) => {
+  test('dragging a file into a folder moves it', async ({ blog: { page, root } }) => {
     await row(page, 'two').dragTo(row(page, 'posts'))
     await expect.poll(() => existsSync(path.join(root, 'posts/two.md'))).toBe(true)
     expect(existsSync(path.join(root, 'two.md'))).toBe(false)
   })
 
-  test('changes from another app appear, and clashes ask first', async ({ drift: { page, root, file } }) => {
+  test('changes from another app appear, and clashes ask first', async ({ blog: { page, root, file } }) => {
     await row(page, 'two').click()
     await expect(editor(page)).toHaveText('second')
     writeFileSync(path.join(root, 'two.md'), 'edited elsewhere')
@@ -140,7 +140,7 @@ test.describe('with files', () => {
     await expect.poll(() => file('two.md')).toBe('edited elsewhere mine')
   })
 
-  test('Windows line endings survive an edit', async ({ drift: { page, file } }) => {
+  test('Windows line endings survive an edit', async ({ blog: { page, file } }) => {
     await row(page, 'win').click()
     await editor(page).click()
     await page.keyboard.press('ControlOrMeta+End')
@@ -148,28 +148,28 @@ test.describe('with files', () => {
     await expect.poll(() => file('win.md')).toBe('a\r\nbc')
   })
 
-  test('with deleting off, backspace and undo do nothing', async ({ drift }) => {
-    const { page } = drift
+  test('with deleting off, backspace and undo do nothing', async ({ blog }) => {
+    const { page } = blog
     await row(page, 'two').click()
     await editor(page).click()
     await page.keyboard.press('End')
-    await command(drift, 'delete-lock')
+    await command(blog, 'delete-lock')
     await expect(page.locator('.nav')).toContainText('Delete off')
     await page.keyboard.type('s')
     await page.keyboard.press('Backspace')
     await page.keyboard.press('ControlOrMeta+Backspace')
     await page.keyboard.press('ControlOrMeta+z')
     await expect(editor(page)).toHaveText('seconds')
-    await command(drift, 'delete-lock')
+    await command(blog, 'delete-lock')
     await expect(page.locator('.nav')).toContainText('Delete on')
     await page.keyboard.press('Backspace')
     await expect(editor(page)).toHaveText('second')
   })
 
-  test('the window fades while the timer runs', async ({ drift }) => {
-    const { page } = drift
+  test('the window fades while the timer runs', async ({ blog }) => {
+    const { page } = blog
     await row(page, 'two').click()
-    await command(drift, 'timer')
+    await command(blog, 'timer')
     await expect(page.locator('.app')).toHaveAttribute('data-quiet', 'true')
     await expect(page.locator('.nav')).toContainText('14:5')
     await page.mouse.move(300, 300)
@@ -178,7 +178,7 @@ test.describe('with files', () => {
   })
 })
 
-test('symbols come back on the line you are editing', async ({ drift: { page } }) => {
+test('symbols come back on the line you are editing', async ({ blog: { page } }) => {
   const heading = page.locator('.md-h2').first()
   await heading.click()
   await expect(heading).toHaveText('## Just write')
@@ -186,16 +186,16 @@ test('symbols come back on the line you are editing', async ({ drift: { page } }
   await expect(heading).toHaveText('Just write')
 })
 
-test('ticking a box changes the file', async ({ drift: { page, file } }) => {
+test('ticking a box changes the file', async ({ blog: { page, file } }) => {
   await scrollTo(page, 'Lists and tasks')
   await page.locator('.md-checkbox').nth(1).click()
   await expect.poll(() => file('Welcome.md')).toContain('- [x] Things to finish')
 })
 
-test('every season draws, and the choice is remembered', async ({ drift }) => {
-  const { page } = drift
+test('every season draws, and the choice is remembered', async ({ blog }) => {
+  const { page } = blog
   for (const season of ['winter', 'spring', 'summer', 'autumn']) {
-    await command(drift, 'weather')
+    await command(blog, 'weather')
     await expect(page.locator('.weather')).toHaveAttribute('data-season', season)
     await page.waitForTimeout(season === 'spring' ? 3500 : 300)
     const painted = await page.locator('canvas.weather').evaluate((canvas: HTMLCanvasElement) =>
@@ -203,23 +203,23 @@ test('every season draws, and the choice is remembered', async ({ drift }) => {
     expect(painted).toBe(true)
     await page.screenshot({ path: `test-results/${season}.png` })
   }
-  await command(drift, 'weather')
+  await command(blog, 'weather')
   await expect(page.locator('.weather')).toHaveCount(0)
-  await command(drift, 'scheme')
+  await command(blog, 'scheme')
   await page.screenshot({ path: 'test-results/light.png' })
-  expect(await page.evaluate(() => window.drift.getSettings())).toMatchObject({ weather: 'off', scheme: 'light' })
+  expect(await page.evaluate(() => window.api.getSettings())).toMatchObject({ weather: 'off', scheme: 'light' })
 })
 
-test('styles change the page, survive scrolling and are remembered', async ({ drift }) => {
-  const { page } = drift
+test('styles change the page, survive scrolling and are remembered', async ({ blog }) => {
+  const { page } = blog
   const look = () => page.locator('.title').evaluate((el) => getComputedStyle(el).fontFamily)
   const seen = [await look()]
   for (const id of ['medium', 'openai']) {
-    await command(drift, 'style')
+    await command(blog, 'style')
     await expect(page.locator('.app')).toHaveAttribute('data-style', id)
     seen.push(await look())
     for (const scheme of ['light', 'dark']) {
-      await command(drift, 'scheme')
+      await command(blog, 'scheme')
       await expect(page.locator('.app')).toHaveAttribute('data-scheme', scheme)
       await page.waitForTimeout(400)
       await page.screenshot({ path: `test-results/${id}-${scheme}.png` })
@@ -234,13 +234,13 @@ test('styles change the page, survive scrolling and are remembered', async ({ dr
     await page.locator('.page').evaluate((el) => el.scrollTo(0, 0))
   }
   expect(new Set(seen).size).toBe(3)
-  expect(await page.evaluate(() => window.drift.getSettings())).toMatchObject({ style: 'openai' })
-  await command(drift, 'style')
+  expect(await page.evaluate(() => window.api.getSettings())).toMatchObject({ style: 'openai' })
+  await command(blog, 'style')
   await expect(page.locator('.app')).toHaveAttribute('data-style', 'claude')
 })
 
-test('the app icon follows the style, and light and dark', async ({ drift }) => {
-  const { app, page } = drift
+test('the app icon follows the style, and light and dark', async ({ blog }) => {
+  const { app, page } = blog
   // Record what is handed to the Dock or taskbar, which can't be read back.
   await app.evaluate(({ app, BrowserWindow }) => {
     const seen = ((globalThis as Record<string, unknown>).icons = [] as string[])
@@ -258,7 +258,7 @@ test('the app icon follows the style, and light and dark', async ({ drift }) => 
     ['style', 'data-style', 'openai'],
     ['scheme', 'data-scheme', 'dark'],
   ]) {
-    await command(drift, name)
+    await command(blog, name)
     await expect(page.locator('.app')).toHaveAttribute(attribute, value)
   }
   await expect.poll(() => app.evaluate(() => (globalThis as unknown as { icons: string[] }).icons.length)).toBe(4)
@@ -268,7 +268,7 @@ test('the app icon follows the style, and light and dark', async ({ drift }) => 
   expect([colorLight, medium, monoDark]).not.toContain('empty')
 })
 
-for (const size of [{ width: 1280, height: 800 }, { width: 900, height: 700 }]) test(`the sidebar glides open and shut at ${size.width} wide`, async ({ drift: { app, page } }) => {
+for (const size of [{ width: 1280, height: 800 }, { width: 900, height: 700 }]) test(`the sidebar glides open and shut at ${size.width} wide`, async ({ blog: { app, page } }) => {
   await app.evaluate(({ BrowserWindow }, to) => BrowserWindow.getAllWindows()[0].setBounds(to), size)
   const inner = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentBounds().width)
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(inner)
@@ -317,7 +317,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 900, height: 700 }]) 
   }
 })
 
-test('the timer can be set, started, paused and reset', async ({ drift: { page } }) => {
+test('the timer can be set, started, paused and reset', async ({ blog: { page } }) => {
   const timer = page.getByRole('button', { name: /^Timer/ })
   const minutes = page.getByRole('textbox', { name: 'Minutes' })
   await timer.click()
@@ -344,4 +344,29 @@ test('the timer can be set, started, paused and reset', async ({ drift: { page }
   await expect(minutes).toBeHidden()
   await page.reload()
   await expect(timer).toContainText('07:00')
+})
+
+test('settings from when the app was called Drift carry over', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'blog-e2e-'))
+  const root = path.join(dir, 'My old folder')
+  mkdirSync(path.join(dir, 'Drift'))
+  mkdirSync(root)
+  writeFileSync(path.join(root, 'Kept.md'), 'still here')
+  writeFileSync(path.join(dir, 'Drift/settings.json'), JSON.stringify({ root, lastFile: 'Kept.md', style: 'medium', scheme: 'light' }))
+  const launch = () => _electron.launch({
+    ...(process.env.BLOG_APP ? { executablePath: path.resolve(process.env.BLOG_APP) } : { args: ['.'] }),
+    env: { ...process.env, BLOG_USER_DATA: path.join(dir, 'blog.md') } as Record<string, string>,
+  })
+  let app = await launch()
+  let page = await app.firstWindow()
+  await expect(page.locator('.app')).toHaveAttribute('data-style', 'medium')
+  await expect(editor(page)).toHaveText('still here')
+  await page.evaluate(() => window.api.setSettings({ style: 'openai' }))
+  await app.close()
+  // The old settings are only read once.
+  app = await launch()
+  page = await app.firstWindow()
+  await expect(page.locator('.app')).toHaveAttribute('data-style', 'openai')
+  await app.close()
+  rmSync(dir, { recursive: true, force: true })
 })

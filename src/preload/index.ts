@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Command, DriftApi } from '../shared/types'
+import type { Command, Api } from '../shared/types'
 
 function on(channel: string, fn: (...args: never[]) => void): () => void {
   const listener = (_event: unknown, ...args: unknown[]): void => fn(...(args as never[]))
@@ -7,7 +7,7 @@ function on(channel: string, fn: (...args: never[]) => void): () => void {
   return () => ipcRenderer.removeListener(channel, listener)
 }
 
-const api: DriftApi = {
+const api: Api = {
   platform: process.platform,
   list: () => ipcRenderer.invoke('library:list'),
   read: (path) => ipcRenderer.invoke('library:read', path),
@@ -32,4 +32,4 @@ const api: DriftApi = {
     }),
 }
 
-contextBridge.exposeInMainWorld('drift', api)
+contextBridge.exposeInMainWorld('api', api)

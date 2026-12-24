@@ -1,5 +1,6 @@
+# The app was called Drift until 0.2. The id stays, so that Windows replaces the old version instead of keeping both.
 appId: app.drift.writer
-productName: Drift
+productName: blog.md
 directories:
   output: dist
 files:

@@ -1,6 +1,6 @@
-import type { DriftApi } from '../../shared/types'
+import type { Api } from '../../shared/types'
 declare global {
   interface Window {
-    drift: DriftApi
+    api: Api
   }
 }

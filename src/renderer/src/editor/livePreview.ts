@@ -112,7 +112,7 @@ class CodeHeader extends WidgetType {
     copy.textContent = 'Copy'
     copy.addEventListener('mousedown', (event) => event.preventDefault())
     copy.addEventListener('click', () => {
-      void window.drift.copy(this.code)
+      void window.api.copy(this.code)
       copy.textContent = 'Copied'
       setTimeout(() => (copy.textContent = 'Copy'), 1200)
     })

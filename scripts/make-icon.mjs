@@ -1,5 +1,5 @@
 // Renders shared/mark.ts to PNG: the icons for the running app, build/icon.png for Windows and
-// build/icon.icon for macOS, which holds both versions so the system can pick one while Drift is closed.
+// build/icon.icon for macOS, which holds both versions so the system can pick one while the app is closed.
 // Run with `npm run icon`. It starts itself a second time inside Electron, which does the drawing.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -44,7 +44,7 @@ if (!process.versions.electron) {
       2,
     )}\n`,
   )
-  const { status } = spawnSync(electron, [fileURLToPath(import.meta.url)], { stdio: ['ignore', 'inherit', 'ignore'], timeout: 30_000, env: { ...process.env, DRIFT_ICONS: JSON.stringify(pages) } })
+  const { status } = spawnSync(electron, [fileURLToPath(import.meta.url)], { stdio: ['ignore', 'inherit', 'ignore'], timeout: 30_000, env: { ...process.env, BLOG_ICONS: JSON.stringify(pages) } })
   process.exit(status ?? 1)
 }
 
@@ -60,7 +60,7 @@ async function draw() {
   mkdirSync(at('src/main/icons'), { recursive: true })
   mkdirSync(at('build'), { recursive: true })
   await window.loadURL('data:text/html,<canvas></canvas>')
-  for (const [id, svg] of JSON.parse(process.env.DRIFT_ICONS)) {
+  for (const [id, svg] of JSON.parse(process.env.BLOG_ICONS)) {
     const render = (size) => window.webContents.executeJavaScript(`(async () => {
       const image = new Image()
       image.src = 'data:image/svg+xml,' + encodeURIComponent(${JSON.stringify(svg)})

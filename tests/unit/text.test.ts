@@ -51,8 +51,8 @@ describe('text', () => {
     expect(fileNameFrom('..hidden. ')).toBe('hidden')
   })
   it('keeps image paths inside the library', () => {
-    expect(resolveImage('../img/a b.png', 'posts/one')).toBe('drift-image://library/posts/img/a%20b.png')
-    expect(resolveImage('../../../../x.png', 'a')).toBe('drift-image://library/x.png')
+    expect(resolveImage('../img/a b.png', 'posts/one')).toBe('library-image://library/posts/img/a%20b.png')
+    expect(resolveImage('../../../../x.png', 'a')).toBe('library-image://library/x.png')
     expect(resolveImage('https://x.y/z.png', '')).toBe('https://x.y/z.png')
   })
   it('knows the season', () => {

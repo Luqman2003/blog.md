@@ -13,5 +13,5 @@ export function resolveImage(address: string, folder: string): string {
     if (part === '..') parts.pop()
     else if (part && part !== '.') parts.push(part)
   }
-  return `drift-image://library/${parts.map(encodeURIComponent).join('/')}`
+  return `library-image://library/${parts.map(encodeURIComponent).join('/')}`
 }

@@ -35,7 +35,7 @@ export interface MenuItem {
   label: string
 }
 
-export interface DriftApi {
+export interface Api {
   platform: string
   list(): Promise<TreeNode[]>
   read(path: string): Promise<string>

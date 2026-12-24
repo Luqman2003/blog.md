@@ -16,7 +16,7 @@ import { seasonOf } from './weather/engine'
 
 const WEATHERS: WeatherSetting[] = ['auto', 'winter', 'spring', 'summer', 'autumn', 'off']
 const HINTS = ['Begin writing', 'Just start', 'What’s on your mind?', 'Type the first thing you think of', 'Start anywhere']
-const KEY = window.drift.platform === 'darwin' ? '⌘' : '^'
+const KEY = window.api.platform === 'darwin' ? '⌘' : '^'
 const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value))
 
 export function App({ initial }: { initial: Settings }) {
@@ -33,7 +33,7 @@ export function App({ initial }: { initial: Settings }) {
 
   const update = useCallback((patch: Partial<Omit<Settings, 'root'>>) => {
     setSettings((now) => ({ ...now, ...patch }))
-    void window.drift.setSettings(patch)
+    void window.api.setSettings(patch)
   }, [])
 
   const expanded = useMemo(() => new Set(settings.expanded), [settings.expanded])
@@ -67,7 +67,7 @@ export function App({ initial }: { initial: Settings }) {
       if ((await library.move(path, folder)) && folder) expand(folder)
     },
     trash: (node) => void library.trash(node),
-    reveal: (path) => void window.drift.reveal(path),
+    reveal: (path) => void window.api.reveal(path),
   }
 
   const chooseRoot = async (): Promise<void> => {
@@ -99,7 +99,7 @@ export function App({ initial }: { initial: Settings }) {
   }
   const latest = useRef(commands)
   latest.current = commands
-  useEffect(() => window.drift.onCommand((command) => latest.current[command]()), [])
+  useEffect(() => window.api.onCommand((command) => latest.current[command]()), [])
 
   // Opening the sidebar moves the page once, then plays that move back as a glide,
   // so the text never rewraps along the way.
@@ -195,7 +195,7 @@ export function App({ initial }: { initial: Settings }) {
       </nav>
 
       <aside className="sidebar chrome" inert={!settings.sidebar}>
-        <p className="now">{title || 'Drift'}</p>
+        <p className="now">{title || 'blog.md'}</p>
         <section className="files">
           <h2>
             Tree
@@ -242,7 +242,7 @@ export function App({ initial }: { initial: Settings }) {
             <CopyRow label="Copy markdown" text={everything} />
             <button type="button" className="row" onClick={() => tree.reveal(post.path)}>
               <i aria-hidden="true">└</i>
-              <span>{window.drift.platform === 'darwin' ? 'Show in Finder' : 'Show in Explorer'}</span>
+              <span>{window.api.platform === 'darwin' ? 'Show in Finder' : 'Show in Explorer'}</span>
             </button>
           </section>
         )}
@@ -319,7 +319,7 @@ function CopyRow({ label, text }: { label: string; text: string }) {
       type="button"
       className="row"
       onClick={() => {
-        void window.drift.copy(text)
+        void window.api.copy(text)
         setCopied(true)
         setTimeout(() => setCopied(false), 1200)
       }}

@@ -1,12 +1,12 @@
-# Drift
+# blog.md
 
 A quiet markdown writing app for macOS and Windows, with a real file tree, a freewriting timer, and weather that follows the seasons.
 
-![Drift in winter](docs/winter.png)
+![blog.md in winter](docs/winter.png)
 
 ## Download
 
-Get the latest version from the [releases page](https://github.com/Luqman2003/drift/releases/latest).
+Get the latest version from the [releases page](https://github.com/Luqman2003/blog.md/releases/latest).
 
 | Your computer | File |
 | --- | --- |
@@ -14,19 +14,21 @@ Get the latest version from the [releases page](https://github.com/Luqman2003/dr
 | Mac with an Intel chip | `mac-x64.dmg` |
 | Windows | `win-x64.exe` |
 
-Drift isn't signed with a paid certificate, so your computer will warn you the first time.
+blog.md isn't signed with a paid certificate, so your computer will warn you the first time.
 
-- **Mac:** drag Drift into Applications and open it once. When macOS blocks it, go to System Settings → Privacy & Security, scroll down and choose **Open Anyway**.
+- **Mac:** drag blog.md into Applications and open it once. When macOS blocks it, go to System Settings → Privacy & Security, scroll down and choose **Open Anyway**.
 - **Windows:** if SmartScreen appears, choose **More info**, then **Run anyway**.
+
+blog.md used to be called Drift. It picks up your settings and keeps using the same folder; on a Mac, delete the old Drift app once you've switched.
 
 ## What it does
 
 - **Freewriting.** Start the timer and everything but the page fades. Turn deleting off and the only way is forward.
 - **Plain files.** Your library is an ordinary folder of markdown. Nest folders, drag things around, rename, and open the same files in any other app.
 - **Markdown in place.** Headings, lists, tasks, quotes, tables, images and highlighted code render as you write. The symbols come back on the line you are editing.
-- **Safe saving.** Entries save as you type. If another app changes a file you are editing, Drift asks before replacing either version.
+- **Safe saving.** Entries save as you type. If another app changes a file you are editing, blog.md asks before replacing either version.
 - **Seasons.** Snow in winter, a meadow in spring that grows with your word count, fireflies in summer, leaves in autumn. All at 12 frames a second, on purpose.
-- **Three styles.** Write in the look of the Claude, Medium or OpenAI blog, each in light and dark. While Drift is open its icon changes to match.
+- **Three styles.** Write in the look of the Claude, Medium or OpenAI blog, each in light and dark. While the app is open its icon changes to match.
 - **Talk it over.** Copies your entry with a prompt and opens Claude or ChatGPT to paste it into.
 
 | Spring | Summer | Autumn |
@@ -73,6 +75,6 @@ A style is one CSS file: variables first, then any rules of its own. Copy one fr
 
 ## Credits
 
-The styles are tributes to the [claude.dev blog](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/), Medium and the OpenAI blog, and the idea of a timer with nowhere to hide comes from [Freewrite](https://github.com/farzaa/freewrite). Drift isn't affiliated with any of them. It is set in Instrument Sans, JetBrains Mono, Source Serif 4, Inter and Figtree, all under the SIL Open Font License.
+The styles are tributes to the [claude.dev blog](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/), Medium and the OpenAI blog, and the idea of a timer with nowhere to hide comes from [Freewrite](https://github.com/farzaa/freewrite). blog.md isn't affiliated with any of them. It is set in Instrument Sans, JetBrains Mono, Source Serif 4, Inter and Figtree, all under the SIL Open Font License.
 
 MIT licensed.

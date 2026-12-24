@@ -1,5 +1,5 @@
 export const WELCOME = `---
-title: Welcome to Drift
+title: Welcome to blog.md
 description: A quiet place to write, with weather.
 category: Notes
 icon: flake

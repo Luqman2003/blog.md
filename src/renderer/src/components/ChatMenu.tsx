@@ -18,8 +18,8 @@ export function ChatMenu({ text, words }: { text: string; words: number }) {
   const { open, setOpen, root } = useMenu()
 
   const send = (url?: string): void => {
-    void window.drift.copy(PROMPT + text)
-    if (url) void window.drift.openExternal(url)
+    void window.api.copy(PROMPT + text)
+    if (url) void window.api.openExternal(url)
     setOpen(false)
   }
 

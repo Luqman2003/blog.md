@@ -9,16 +9,16 @@ import colorLight from './icons/color-light.png?asset'
 import monoDark from './icons/mono-dark.png?asset'
 import monoLight from './icons/mono-light.png?asset'
 import { canWrite, Library } from './library'
-import { SettingsFile } from './settings'
+import { adoptSettings, SettingsFile } from './settings'
 import { WELCOME } from './welcome'
 
 const isMac = process.platform === 'darwin'
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i
 
 // Tests point these at a throwaway folder so they never see real writing.
-if (process.env.DRIFT_USER_DATA) app.setPath('userData', process.env.DRIFT_USER_DATA)
+if (process.env.BLOG_USER_DATA) app.setPath('userData', process.env.BLOG_USER_DATA)
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'drift-image', privileges: { secure: true, supportFetchAPI: true } }])
+protocol.registerSchemesAsPrivileged([{ scheme: 'library-image', privileges: { secure: true, supportFetchAPI: true } }])
 
 let window: BrowserWindow | null = null
 let settings: SettingsFile
@@ -56,7 +56,7 @@ const background = (): string => styleNamed(settings.value.style).background[set
 const ICONS = { color: { light: colorLight, dark: colorDark }, mono: { light: monoLight, dark: monoDark } }
 
 /**
- * Matches the Dock or taskbar icon to the style, and to light or dark. This lasts while Drift is open;
+ * Matches the Dock or taskbar icon to the style, and to light or dark. This lasts while the app is open;
  * the icon on the installed app is part of its signed bundle and stays put.
  */
 function applyIcon(): void {
@@ -79,7 +79,7 @@ function createWindow(): void {
     minWidth: 640,
     minHeight: 480,
     show: false,
-    title: 'Drift',
+    title: 'blog.md',
     backgroundColor: background(),
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     trafficLightPosition: { x: 20, y: 18 },
@@ -227,7 +227,7 @@ function handleIpc(): void {
     })
     const root = filePaths[0]
     if (!root) return null
-    if (!(await canWrite(root))) throw new Error('Drift can’t write to that folder.')
+    if (!(await canWrite(root))) throw new Error('blog.md can’t write to that folder.')
     settings.update({ root, lastFile: null, expanded: [] })
     openLibrary(root)
     return settings.value
@@ -255,7 +255,7 @@ function handleIpc(): void {
   ipcMain.handle('open-external', (_e, url: string) => openExternal(url))
 }
 
-if (!process.env.DRIFT_USER_DATA && !app.requestSingleInstanceLock()) {
+if (!process.env.BLOG_USER_DATA && !app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => {
@@ -263,8 +263,13 @@ if (!process.env.DRIFT_USER_DATA && !app.requestSingleInstanceLock()) {
     window?.focus()
   })
   void app.whenReady().then(() => {
-    settings = new SettingsFile(path.join(app.getPath('userData'), 'settings.json'), {
-      root: process.env.DRIFT_LIBRARY ?? path.join(app.getPath('documents'), 'Drift'),
+    // The app was called Drift until 0.2. Pick up where that left off, in the same folder.
+    const userData = app.getPath('userData')
+    adoptSettings(path.join(userData, '../Drift/settings.json'), path.join(userData, 'settings.json'))
+    const documents = app.getPath('documents')
+    const home = existsSync(path.join(documents, 'Drift')) ? 'Drift' : 'Blog'
+    settings = new SettingsFile(path.join(userData, 'settings.json'), {
+      root: process.env.BLOG_LIBRARY ?? path.join(documents, home),
       lastFile: null,
       expanded: [],
       style: 'claude',
@@ -277,7 +282,7 @@ if (!process.env.DRIFT_USER_DATA && !app.requestSingleInstanceLock()) {
     })
     prepareLibrary()
     // Images in a post load from the library folder and nowhere else on disk.
-    protocol.handle('drift-image', async (request) => {
+    protocol.handle('library-image', async (request) => {
       try {
         const file = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '')
         if (!IMAGE.test(file)) return new Response(null, { status: 403 })

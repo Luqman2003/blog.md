@@ -1,5 +1,16 @@
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import type { Settings } from '../shared/types'
+
+/** Copies settings from where an older version kept them, unless there are some here already. */
+export function adoptSettings(from: string, to: string): void {
+  try {
+    mkdirSync(path.dirname(to), { recursive: true })
+    copyFileSync(from, to, constants.COPYFILE_EXCL)
+  } catch {
+    // Nothing to bring over, or it was done on an earlier launch.
+  }
+}
 
 export class SettingsFile {
   value: Settings

@@ -69,10 +69,10 @@ export function useLibrary(initial: Settings) {
     blocked.current = false
     setConflict(null)
     setPostState(null)
-    void window.drift.setSettings({ lastFile: null })
+    void window.api.setSettings({ lastFile: null })
   }, [])
 
-  const refresh = useCallback(async () => setTree(await window.drift.list()), [])
+  const refresh = useCallback(async () => setTree(await window.api.list()), [])
 
   /** Writes the open post if it changed. Resolves true once nothing is left unsaved. Call inside `serial`. */
   const saveNow = useCallback(async (): Promise<boolean> => {
@@ -84,7 +84,7 @@ export function useLibrary(initial: Settings) {
       if (disk.current.crlf) text = text.replaceAll('\n', '\r\n')
       dirty.current = false
       try {
-        const result = await window.drift.write(current.path, text, disk.current.text)
+        const result = await window.api.write(current.path, text, disk.current.text)
         if (result.ok) {
           disk.current = { ...disk.current, text }
         } else {
@@ -119,8 +119,8 @@ export function useLibrary(initial: Settings) {
   }, [edit])
 
   const load = useCallback(async (path: string) => {
-    show(path, await window.drift.read(path))
-    void window.drift.setSettings({ lastFile: path })
+    show(path, await window.api.read(path))
+    void window.api.setSettings({ lastFile: path })
   }, [show])
 
   const openFile = useCallback((path: string) => serial(async () => {
@@ -132,14 +132,14 @@ export function useLibrary(initial: Settings) {
     if (!(await saveNow())) return
     let meta = setMeta(['title: '], 'author', author.current)
     meta = setMeta(meta, 'date', today())
-    void window.drift.setSettings({ author: author.current })
-    const path = await window.drift.create(folder, 'Untitled', composePost({ meta, body: '' }))
+    void window.api.setSettings({ author: author.current })
+    const path = await window.api.create(folder, 'Untitled', composePost({ meta, body: '' }))
     await load(path)
     await refresh()
   }), [serial, saveNow, load, refresh])
 
   const createFolder = useCallback((parent: string) => serial(async () => {
-    const path = await window.drift.createFolder(parent, 'New folder')
+    const path = await window.api.createFolder(parent, 'New folder')
     await refresh()
     return path
   }), [serial, refresh])
@@ -149,7 +149,7 @@ export function useLibrary(initial: Settings) {
     if (!open.current || !inside(open.current.path, from)) return
     open.current = { ...open.current, path: to + open.current.path.slice(from.length) }
     setPostState(open.current)
-    void window.drift.setSettings({ lastFile: open.current.path })
+    void window.api.setSettings({ lastFile: open.current.path })
   }, [])
 
   const relocate = useCallback((from: string, work: () => Promise<string>) => serial(async () => {
@@ -160,14 +160,14 @@ export function useLibrary(initial: Settings) {
     return to
   }), [serial, saveNow, follow, refresh])
 
-  const rename = useCallback((path: string, name: string) => relocate(path, () => window.drift.rename(path, name)), [relocate])
-  const move = useCallback((path: string, folder: string) => relocate(path, () => window.drift.move(path, folder)), [relocate])
+  const rename = useCallback((path: string, name: string) => relocate(path, () => window.api.rename(path, name)), [relocate])
+  const move = useCallback((path: string, folder: string) => relocate(path, () => window.api.move(path, folder)), [relocate])
 
   const trash = useCallback((node: TreeNode) => serial(async () => {
     const holdsOpen = open.current && inside(open.current.path, node.path)
     // Save first, so the copy in the Trash is the complete one.
     if (holdsOpen && !blocked.current) await saveNow()
-    if (!(await window.drift.trash(node.path, node.kind))) return
+    if (!(await window.api.trash(node.path, node.kind))) return
     if (holdsOpen) close()
     await refresh()
   }), [serial, saveNow, close, refresh])
@@ -183,7 +183,7 @@ export function useLibrary(initial: Settings) {
       // If the name is taken, add a number instead of making the writer deal with it.
       for (let n = 1; n < 100; n++) {
         try {
-          follow(current.path, await window.drift.rename(current.path, `${name}${n > 1 ? ` ${n}` : ''}.md`))
+          follow(current.path, await window.api.rename(current.path, `${name}${n > 1 ? ` ${n}` : ''}.md`))
           break
         } catch (reason) {
           if (!String(reason).includes('already exists')) throw reason
@@ -207,7 +207,7 @@ export function useLibrary(initial: Settings) {
 
   const chooseRoot = useCallback(() => serial(async () => {
     if (!(await saveNow())) return
-    const settings = await window.drift.chooseRoot()
+    const settings = await window.api.chooseRoot()
     if (!settings) return
     close()
     await refresh()
@@ -215,20 +215,20 @@ export function useLibrary(initial: Settings) {
   }), [serial, saveNow, close, refresh])
 
   // Another app changed something in the folder.
-  useEffect(() => window.drift.onLibraryChange(() => void serial(async () => {
+  useEffect(() => window.api.onLibraryChange(() => void serial(async () => {
     await refresh()
     const current = open.current
     if (!current || dirty.current || blocked.current) return // The next save will notice a clash.
-    const text = await window.drift.read(current.path).catch(() => null)
+    const text = await window.api.read(current.path).catch(() => null)
     if (text !== null && text !== disk.current.text && !dirty.current) show(current.path, text)
   })), [serial, refresh, show])
 
-  useEffect(() => window.drift.onFlush(save), [save])
+  useEffect(() => window.api.onFlush(save), [save])
 
   useEffect(() => {
     void serial(async () => {
       await refresh()
-      if (initial.lastFile) await load(initial.lastFile).catch(() => window.drift.setSettings({ lastFile: null }))
+      if (initial.lastFile) await load(initial.lastFile).catch(() => window.api.setSettings({ lastFile: null }))
     })
     // Runs once; `initial` is the settings the window started with.
     // eslint-disable-next-line react-hooks/exhaustive-deps

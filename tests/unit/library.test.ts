@@ -8,7 +8,7 @@ let base: string
 let root: string
 let library: Library
 beforeEach(async () => {
-  base = mkdtempSync(path.join(tmpdir(), 'drift-unit-'))
+  base = mkdtempSync(path.join(tmpdir(), 'blog-unit-'))
   root = path.join(base, 'library')
   await fs.mkdir(path.join(root, 'posts'), { recursive: true })
   await fs.writeFile(path.join(root, 'a.md'), 'one')

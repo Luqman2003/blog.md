@@ -123,7 +123,7 @@ export function Editor({ ref, docId, text, folder, placeholder: hint, deleteLock
             click(event) {
               const link = (event.target as HTMLElement).closest<HTMLElement>('[data-href]')
               if (!link || !(event.metaKey || event.ctrlKey)) return false
-              void window.drift.openExternal(link.dataset.href!)
+              void window.api.openExternal(link.dataset.href!)
               return true
             },
           }),

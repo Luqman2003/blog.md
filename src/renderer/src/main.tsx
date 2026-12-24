@@ -15,6 +15,6 @@ import './styles/themes/claude.css'
 import './styles/themes/medium.css'
 import './styles/themes/openai.css'
 
-const settings = await window.drift.getSettings()
-document.documentElement.dataset.platform = window.drift.platform
+const settings = await window.api.getSettings()
+document.documentElement.dataset.platform = window.api.platform
 createRoot(document.getElementById('root')!).render(<App initial={settings} />)

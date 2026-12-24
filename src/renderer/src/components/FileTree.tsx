@@ -21,7 +21,7 @@ interface Props {
   actions: TreeActions
 }
 
-const DRAG = 'application/x-drift-path'
+const DRAG = 'application/x-library-path'
 export const parentOf = (path: string): string => path.split('/').slice(0, -1).join('/')
 const label = (node: TreeNode): string => (node.kind === 'folder' ? node.name : node.name.replace(/\.(md|markdown)$/i, ''))
 
@@ -75,14 +75,14 @@ export function FileTree({ nodes, expanded, current, renaming, setRenaming, acti
 
   const menu = async (node: TreeNode | null): Promise<void> => {
     const folder = !node ? '' : node.kind === 'folder' ? node.path : parentOf(node.path)
-    const picked = await window.drift.contextMenu([
+    const picked = await window.api.contextMenu([
       { id: 'new', label: 'New Entry' },
       { id: 'folder', label: 'New Folder' },
       ...(node
         ? [
             { id: 'rename', label: 'Rename' },
-            { id: 'reveal', label: window.drift.platform === 'darwin' ? 'Show in Finder' : 'Show in Explorer' },
-            { id: 'trash', label: window.drift.platform === 'darwin' ? 'Move to Trash' : 'Move to Recycle Bin' },
+            { id: 'reveal', label: window.api.platform === 'darwin' ? 'Show in Finder' : 'Show in Explorer' },
+            { id: 'trash', label: window.api.platform === 'darwin' ? 'Move to Trash' : 'Move to Recycle Bin' },
           ]
         : []),
     ])

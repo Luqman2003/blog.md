@@ -57,7 +57,7 @@ export class Library {
       return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
     } catch {
       // Opening it anyway would destroy the original bytes on the next save.
-      throw new Error('This file is not UTF-8 text, so Drift left it alone.')
+      throw new Error('This file is not UTF-8 text, so it was left alone.')
     }
   }
 
@@ -77,7 +77,7 @@ export class Library {
       if (diskText !== expected) return { ok: false, diskText }
     }
     await fs.mkdir(path.dirname(target), { recursive: true })
-    const temporary = path.join(path.dirname(target), `.drift-${randomBytes(6).toString('hex')}.tmp`)
+    const temporary = path.join(path.dirname(target), `.blog-${randomBytes(6).toString('hex')}.tmp`)
     try {
       await fs.writeFile(temporary, text, { flag: 'wx', mode: stat?.mode })
       await fs.rename(temporary, target)
@@ -146,7 +146,7 @@ export class Library {
   }
 
   private assertText(file: string): void {
-    if (!TEXT_FILE.test(file)) throw new Error('Drift only opens markdown and text files.')
+    if (!TEXT_FILE.test(file)) throw new Error('Only markdown and text files can be opened here.')
   }
 
   assertNotRoot(full: string): void {
