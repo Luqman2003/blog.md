@@ -48,7 +48,9 @@
   --syn-purple: #d6a0f5;
 }
 [data-style='openai'] .solid { border-radius: 99px; font-size: 14px; font-weight: 500; }
-[data-style='openai'] .chat-menu, [data-style='openai'] .notice { border-radius: 8px; }
+[data-style='openai'] .sidebar-button { border-radius: 10px; }
+[data-style='openai'] .sidebar-button:hover { background: var(--line-soft); }
+[data-style='openai'] .menu, [data-style='openai'] .notice { border-radius: 8px; }
 
 /* Everything centred: the date and category first, then a very large title. */
 [data-style='openai'] article { padding-top: 56px; }

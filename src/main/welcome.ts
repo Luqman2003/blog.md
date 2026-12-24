@@ -9,7 +9,7 @@ This is a real markdown file in a real folder. Everything you type is saved as y
 
 ## Just write
 
-Press the timer up top and the rest of the window fades away until you move the mouse. Scroll over it to change how long you get.
+Click the timer up top, choose how long you want and press start. The rest of the window fades away until you move the mouse.
 
 If you tend to edit instead of write, turn deleting **off**. Backspace stops working and the only way is forward.
 

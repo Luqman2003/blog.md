@@ -32,5 +32,5 @@ export function useTimer(minutes: number) {
 
   const seconds = Math.ceil(left / 1000)
   const label = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
-  return { label, running, finished: left === 0, toggle, reset }
+  return { label, running, finished: left === 0, fresh: left === full, toggle, reset }
 }

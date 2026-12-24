@@ -239,7 +239,7 @@ test('styles change the page, survive scrolling and are remembered', async ({ dr
   await expect(page.locator('.app')).toHaveAttribute('data-style', 'claude')
 })
 
-test('the app icon and logo follow light and dark', async ({ drift }) => {
+test('the app icon follows the style, and light and dark', async ({ drift }) => {
   const { app, page } = drift
   // Record what is handed to the Dock or taskbar, which can't be read back.
   await app.evaluate(({ app, BrowserWindow }) => {
@@ -251,16 +251,89 @@ test('the app icon and logo follow light and dark', async ({ drift }) => {
       original(icon)
     }) as never
   })
-  const logo = page.locator('.logo')
-  const dark = await logo.innerHTML()
-  await command(drift, 'scheme')
-  await expect(page.locator('.app')).toHaveAttribute('data-scheme', 'light')
-  expect(await logo.innerHTML()).not.toBe(dark)
-  await command(drift, 'scheme')
-  await expect(page.locator('.app')).toHaveAttribute('data-scheme', 'dark')
-  expect(await logo.innerHTML()).toBe(dark)
-  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { icons: string[] }).icons.length)).toBe(2)
-  const icons = await app.evaluate(() => (globalThis as unknown as { icons: string[] }).icons)
-  expect(icons).not.toContain('empty')
-  expect(new Set(icons).size).toBe(2)
+  // Claude dark to light, then Medium and OpenAI, which share the black and white one, then dark.
+  for (const [name, attribute, value] of [
+    ['scheme', 'data-scheme', 'light'],
+    ['style', 'data-style', 'medium'],
+    ['style', 'data-style', 'openai'],
+    ['scheme', 'data-scheme', 'dark'],
+  ]) {
+    await command(drift, name)
+    await expect(page.locator('.app')).toHaveAttribute(attribute, value)
+  }
+  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { icons: string[] }).icons.length)).toBe(4)
+  const [colorLight, medium, openai, monoDark] = await app.evaluate(() => (globalThis as unknown as { icons: string[] }).icons)
+  expect(medium).toBe(openai)
+  expect(new Set([colorLight, medium, monoDark]).size).toBe(3)
+  expect([colorLight, medium, monoDark]).not.toContain('empty')
+})
+
+test('the sidebar glides open and shut without rewrapping the page', async ({ drift: { page } }) => {
+  const button = page.getByRole('button', { name: 'Files', exact: true })
+  const sidebar = page.locator('.sidebar')
+  // A slow machine drops frames while the app is still starting, so wait for a steady second.
+  await page.evaluate(async () => {
+    for (let steady = 0, last = performance.now(); steady < 60; ) {
+      const now = await new Promise(requestAnimationFrame)
+      steady = now - last < 50 ? steady + 1 : 0
+      last = now
+    }
+  })
+  for (const open of [false, true]) {
+    const frames = await page.evaluate(async () => {
+      const article = document.querySelector('article')!
+      const seen: { left: number; width: number }[] = []
+      const look = (): void => {
+        const { left, width } = article.getBoundingClientRect()
+        seen.push({ left, width })
+      }
+      look()
+      document.querySelector<HTMLElement>('.sidebar-button')!.click()
+      const start = performance.now()
+      while (performance.now() - start < 900) {
+        await new Promise(requestAnimationFrame)
+        look()
+      }
+      return seen
+    })
+    const lefts = frames.map((frame) => frame.left)
+    const [first, last] = [lefts[0], lefts.at(-1)!]
+    expect(Math.abs(last - first)).toBeGreaterThan(20)
+    // It passes through the middle instead of jumping, and never overshoots.
+    const [low, high] = [Math.min(first, last), Math.max(first, last)]
+    expect(lefts.some((left) => left > low + 5 && left < high - 5)).toBe(true)
+    expect(lefts.every((left) => left >= low - 1 && left <= high + 1)).toBe(true)
+    expect(new Set(frames.map((frame) => Math.round(frame.width))).size).toBe(1)
+    await expect(button).toHaveAttribute('aria-expanded', String(open))
+    await expect(sidebar).toBeVisible({ visible: open })
+  }
+})
+
+test('the timer can be set, started, paused and reset', async ({ drift: { page } }) => {
+  const timer = page.getByRole('button', { name: /^Timer/ })
+  const minutes = page.getByRole('textbox', { name: 'Minutes' })
+  await timer.click()
+  await page.getByRole('button', { name: 'More time' }).click()
+  await expect(timer).toContainText('20:00')
+  await page.getByRole('button', { name: '45', exact: true }).click()
+  await expect(minutes).toHaveValue('45')
+  await minutes.fill('')
+  await expect(timer).toContainText('45:00')
+  await minutes.fill('999')
+  await expect(timer).toContainText('180:00')
+  await minutes.fill('7')
+  await page.screenshot({ path: 'test-results/timer.png' })
+  await minutes.press('Enter')
+  await expect(minutes).toBeHidden()
+  await expect(timer).toContainText('06:5')
+  await timer.click()
+  await expect(timer).toHaveAccessibleName(/paused/)
+  await timer.click()
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible()
+  await page.getByRole('button', { name: 'Reset' }).click()
+  await expect(timer).toContainText('07:00')
+  await page.keyboard.press('Escape')
+  await expect(minutes).toBeHidden()
+  await page.reload()
+  await expect(timer).toContainText('07:00')
 })

@@ -53,6 +53,8 @@
   --syn-purple: #e29bd6;
 }
 [data-style='medium'] .solid { border-radius: 99px; }
+[data-style='medium'] .sidebar-button { color: var(--ink-3); }
+[data-style='medium'] .sidebar-button:hover { color: var(--ink); }
 
 /* Bold title, grey subtitle, then a quiet byline between two rules. */
 [data-style='medium'] .title { font: 700 42px/1.24 var(--sans); letter-spacing: -0.011em; }

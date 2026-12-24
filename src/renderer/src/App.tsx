@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { composePost, getMeta } from '../../shared/frontmatter'
 import { STYLES, styleNamed } from '../../shared/styles'
 import { countWords, minutesToRead, outline } from '../../shared/text'
 import type { Command, Settings, Weather as WeatherSetting } from '../../shared/types'
 import { ChatMenu } from './components/ChatMenu'
 import { FileTree, parentOf, type TreeActions } from './components/FileTree'
-import { Logo } from './components/Logo'
 import { PostHeader } from './components/PostHeader'
+import { SidebarButton } from './components/SidebarButton'
+import { TimerMenu } from './components/TimerMenu'
 import { Weather } from './components/Weather'
 import { Editor, type EditorHandle } from './editor/Editor'
 import { useLibrary } from './useLibrary'
@@ -88,7 +89,10 @@ export function App({ initial }: { initial: Settings }) {
     weather: () => update({ weather: WEATHERS[(WEATHERS.indexOf(settings.weather) + 1) % WEATHERS.length] }),
     scheme: () => update({ scheme: settings.scheme === 'dark' ? 'light' : 'dark' }),
     style: () => update({ style: STYLES[(STYLES.indexOf(style) + 1) % STYLES.length].id }),
-    sidebar: () => update({ sidebar: !settings.sidebar }),
+    sidebar: () => {
+      glideFrom.current = page.current?.firstElementChild?.getBoundingClientRect().left ?? null
+      update({ sidebar: !settings.sidebar })
+    },
     bigger: () => update({ fontSize: clamp(settings.fontSize + 1, 14, 28) }),
     smaller: () => update({ fontSize: clamp(settings.fontSize - 1, 14, 28) }),
     'choose-root': () => void chooseRoot(),
@@ -96,6 +100,22 @@ export function App({ initial }: { initial: Settings }) {
   const latest = useRef(commands)
   latest.current = commands
   useEffect(() => window.drift.onCommand((command) => latest.current[command]()), [])
+
+  // Opening the sidebar moves the page once, then plays that move back as a glide,
+  // so the text never rewraps along the way.
+  const glideFrom = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const column = page.current?.firstElementChild
+    const from = glideFrom.current
+    glideFrom.current = null
+    if (!column || from === null || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    column.getAnimations().forEach((animation) => animation.cancel())
+    const { transitionDuration, transitionTimingFunction } = getComputedStyle(document.querySelector('.sidebar')!)
+    column.animate(
+      { transform: [`translateX(${from - column.getBoundingClientRect().left}px)`, 'none'] },
+      { duration: parseFloat(transitionDuration) * 1000, easing: transitionTimingFunction.split(/,(?![^(]*\))/)[0] },
+    )
+  }, [settings.sidebar])
 
   // During a session everything but the page fades until the mouse moves.
   const [awake, setAwake] = useState(true)
@@ -114,24 +134,11 @@ export function App({ initial }: { initial: Settings }) {
     }
   }, [timer.running])
 
-  // Scrolling over the timer sets it, five minutes a notch.
-  const timerButton = useRef<HTMLButtonElement>(null)
   const { reset } = timer
-  useEffect(() => {
-    const button = timerButton.current!
-    let turned = 0
-    const wheel = (event: WheelEvent): void => {
-      event.preventDefault()
-      turned += event.deltaY
-      if (Math.abs(turned) < 30) return
-      const minutes = clamp(settings.timerMinutes - Math.sign(turned) * 5, 5, 90)
-      turned = 0
-      update({ timerMinutes: minutes })
-      reset(minutes)
-    }
-    button.addEventListener('wheel', wheel, { passive: false })
-    return () => button.removeEventListener('wheel', wheel)
-  }, [settings.timerMinutes, reset, update])
+  const setMinutes = useCallback((timerMinutes: number) => {
+    update({ timerMinutes })
+    reset(timerMinutes)
+  }, [reset, update])
 
   const body = post?.body ?? ''
   const headings = useMemo(() => outline(body), [body])
@@ -177,21 +184,9 @@ export function App({ initial }: { initial: Settings }) {
       {season !== 'off' && <Weather season={season} words={words} />}
 
       <nav className="nav chrome">
-        <button type="button" className="logo" title={`Show or hide files (${KEY}\\)`} aria-label="Show or hide files" onClick={commands.sidebar}>
-          <Logo scheme={settings.scheme} />
-        </button>
+        <SidebarButton style={style.id} open={settings.sidebar} hint={`${KEY}\\`} onClick={commands.sidebar} />
         <NavItem hotkey="N" label="New" onClick={commands.new} />
-        <button
-          ref={timerButton}
-          type="button"
-          className={`nav-item${timer.finished ? ' lit' : ''}`}
-          title="Click to start or pause. Scroll to change. Double-click to reset."
-          aria-label={`Timer ${timer.label}, ${timer.running ? 'running' : 'paused'}`}
-          onClick={commands.timer}
-          onDoubleClick={() => timer.reset()}
-        >
-          <i>[{KEY}T]</i> {timer.finished ? 'Time' : timer.label}
-        </button>
+        <TimerMenu timer={timer} minutes={settings.timerMinutes} hint={`${KEY}T`} onToggle={commands.timer} onMinutes={setMinutes} />
         <NavItem hotkey="D" label={deleteLocked ? 'Delete off' : 'Delete on'} lit={deleteLocked} onClick={commands['delete-lock']} />
         <NavItem hotkey="E" label={settings.weather === 'auto' ? `Auto ${season}` : settings.weather === 'off' ? 'Clear' : settings.weather} onClick={commands.weather} />
         <NavItem hotkey="J" label={style.name} onClick={commands.style} />

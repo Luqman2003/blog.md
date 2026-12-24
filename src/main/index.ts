@@ -4,8 +4,10 @@ import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, screen, shell } from 'electron'
 import type { Command, MenuItem, Settings, TreeNode } from '../shared/types'
 import { styleNamed } from '../shared/styles'
-import darkIcon from './icons/dark.png?asset'
-import lightIcon from './icons/light.png?asset'
+import colorDark from './icons/color-dark.png?asset'
+import colorLight from './icons/color-light.png?asset'
+import monoDark from './icons/mono-dark.png?asset'
+import monoLight from './icons/mono-light.png?asset'
 import { canWrite, Library } from './library'
 import { SettingsFile } from './settings'
 import { WELCOME } from './welcome'
@@ -51,12 +53,14 @@ function prepareLibrary(): void {
 
 const background = (): string => styleNamed(settings.value.style).background[settings.value.scheme]
 
+const ICONS = { color: { light: colorLight, dark: colorDark }, mono: { light: monoLight, dark: monoDark } }
+
 /**
- * Matches the Dock or taskbar icon to light or dark. This lasts while Drift is open;
+ * Matches the Dock or taskbar icon to the style, and to light or dark. This lasts while Drift is open;
  * the icon on the installed app is part of its signed bundle and stays put.
  */
 function applyIcon(): void {
-  const icon = nativeImage.createFromPath(settings.value.scheme === 'dark' ? darkIcon : lightIcon)
+  const icon = nativeImage.createFromPath(ICONS[styleNamed(settings.value.style).mark][settings.value.scheme])
   if (isMac) app.dock?.setIcon(icon)
   else window?.setIcon(icon)
 }
@@ -232,8 +236,10 @@ function handleIpc(): void {
   ipcMain.handle('settings:set', (_e, patch: Partial<Settings>) => {
     const { root: _root, ...safe } = patch // The folder only changes through the picker.
     settings.update(safe)
-    if (safe.scheme || safe.style) applyScheme()
-    if (safe.scheme) applyIcon()
+    if (safe.scheme || safe.style) {
+      applyScheme()
+      applyIcon()
+    }
   })
   ipcMain.handle('context-menu', (_e, items: MenuItem[]) =>
     new Promise<string | null>((resolve) => {

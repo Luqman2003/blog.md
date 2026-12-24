@@ -1,7 +1,7 @@
 {
   "name": "drift",
   "productName": "Drift",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A quiet markdown writing app with a real file tree, a freewriting timer and weather that follows the seasons.",
   "license": "MIT",
   "main": "./out/main/index.js",

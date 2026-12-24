@@ -1,4 +1,4 @@
-// Renders shared/mark.ts to PNG: light and dark icons for the running app, build/icon.png for Windows and
+// Renders shared/mark.ts to PNG: the icons for the running app, build/icon.png for Windows and
 // build/icon.icon for macOS, which holds both versions so the system can pick one while Drift is closed.
 // Run with `npm run icon`. It starts itself a second time inside Electron, which does the drawing.
 import { spawnSync } from 'node:child_process'
@@ -8,15 +8,18 @@ import { fileURLToPath } from 'node:url'
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url))
 
 if (!process.versions.electron) {
-  const { DRIFT, MARK, TILE } = await import('../src/shared/mark.ts')
+  const { DRIFT, MARKS, TILE } = await import('../src/shared/mark.ts')
   const { default: electron } = await import('electron')
   const tile = Object.entries(TILE).map(([name, value]) => `${name}="${value}"`).join(' ')
-  const pages = Object.entries(MARK).map(([scheme, { sky, drift }]) => [
-    scheme,
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><clipPath id="c"><rect ${tile}/></clipPath><g clip-path="url(#c)"><rect width="1024" height="1024" fill="${sky}"/><path d="${DRIFT}" fill="${drift}"/></g></svg>`,
+  // A white tile needs a faint edge or it disappears on a light desktop.
+  const edge = `<rect ${tile} fill="none" stroke="#000" stroke-opacity=".14" stroke-width="8"/>`
+  const drawings = Object.entries(MARKS).flatMap(([name, mark]) => Object.entries(mark).map(([scheme, colors]) => [`${name}-${scheme}`, colors]))
+  const pages = drawings.map(([id, { sky, drift }]) => [
+    id,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><clipPath id="c"><rect ${tile}/></clipPath><g clip-path="url(#c)"><rect width="1024" height="1024" fill="${sky}"/><path d="${DRIFT}" fill="${drift}"/>${sky === '#ffffff' ? edge : ''}</g></svg>`,
   ])
   const solid = (hex) => ({ solid: `srgb:${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(5)).join(',')},1.00000` })
-  const fills = (part) => [{ value: solid(MARK.light[part]) }, { appearance: 'dark', value: solid(MARK.dark[part]) }]
+  const fills = (part) => [{ value: solid(MARKS.color.light[part]) }, { appearance: 'dark', value: solid(MARKS.color.dark[part]) }]
   mkdirSync(at('build/icon.icon/Assets'), { recursive: true })
   // macOS cuts the rounded corners itself, so this one fills the whole square.
   writeFileSync(
@@ -68,6 +71,6 @@ async function draw() {
       return canvas.toDataURL().split(',')[1]
     })()`)
     writeFileSync(at(`src/main/icons/${id}.png`), Buffer.from(await render(512), 'base64'))
-    if (id === 'light') writeFileSync(at('build/icon.png'), Buffer.from(await render(1024), 'base64'))
+    if (id === 'color-light') writeFileSync(at('build/icon.png'), Buffer.from(await render(1024), 'base64'))
   }
 }
