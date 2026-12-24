@@ -176,6 +176,44 @@ test.describe('with files', () => {
     await page.mouse.move(320, 320)
     await expect(page.locator('.app')).toHaveAttribute('data-quiet', 'false')
   })
+
+  test('the sidebar slides away for a session and comes back after it', async ({ blog }) => {
+    const { page } = blog
+    const app = page.locator('.app')
+    const offCentre = () => page.locator('article').evaluate((el) => {
+      const { left, right } = el.getBoundingClientRect()
+      return Math.abs((left + right) / 2 - innerWidth / 2)
+    })
+    await row(page, 'two').click()
+    await command(blog, 'timer')
+    await expect(app).toHaveAttribute('data-quiet', 'true')
+    await expect(app).toHaveAttribute('data-sidebar', 'false')
+    // Caught partway, so it glides instead of jumping, then ends in the middle.
+    expect(await page.locator('article').evaluate((el) => el.getAnimations().length)).toBe(1)
+    await expect.poll(offCentre).toBeLessThan(12)
+
+    // The mouse brings back the controls but leaves the text where it is.
+    await page.mouse.move(300, 300)
+    await page.mouse.move(320, 320)
+    await expect(app).toHaveAttribute('data-quiet', 'false')
+    await expect(app).toHaveAttribute('data-sidebar', 'false')
+    // Asking for it still works, until things go quiet again.
+    await command(blog, 'sidebar')
+    await expect(app).toHaveAttribute('data-sidebar', 'true')
+    await expect(app).toHaveAttribute('data-sidebar', 'false')
+
+    await command(blog, 'timer')
+    await expect(app).toHaveAttribute('data-sidebar', 'true')
+    expect(await page.evaluate(() => window.api.getSettings())).toMatchObject({ sidebar: true })
+
+    // Someone who keeps it closed never sees it open.
+    await command(blog, 'sidebar')
+    await command(blog, 'timer')
+    await expect(app).toHaveAttribute('data-quiet', 'true')
+    await command(blog, 'timer')
+    await expect(app).toHaveAttribute('data-quiet', 'false')
+    await expect(app).toHaveAttribute('data-sidebar', 'false')
+  })
 })
 
 test('symbols come back on the line you are editing', async ({ blog: { page } }) => {

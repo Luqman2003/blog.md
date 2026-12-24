@@ -74,6 +74,15 @@ export function App({ initial }: { initial: Settings }) {
     if (next) setSettings(next)
   }
 
+  // A session puts the sidebar away without changing the setting, so it comes back afterwards.
+  const [tucked, setTucked] = useState(false)
+  const sidebar = settings.sidebar && !tucked
+  const glideFrom = useRef<number | null>(null)
+  const beforeGlide = (): void => {
+    glideFrom.current = page.current?.firstElementChild?.getBoundingClientRect().left ?? null
+  }
+  const wake = useRef(() => {})
+
   const style = styleNamed(settings.style)
   const here = post ? parentOf(post.path) : ''
   const commands: Record<Command, () => void> = {
@@ -89,8 +98,10 @@ export function App({ initial }: { initial: Settings }) {
     scheme: () => update({ scheme: settings.scheme === 'dark' ? 'light' : 'dark' }),
     style: () => update({ style: STYLES[(STYLES.indexOf(style) + 1) % STYLES.length].id }),
     sidebar: () => {
-      glideFrom.current = page.current?.firstElementChild?.getBoundingClientRect().left ?? null
-      update({ sidebar: !settings.sidebar })
+      beforeGlide()
+      wake.current()
+      setTucked(false)
+      if (settings.sidebar === sidebar) update({ sidebar: !sidebar })
     },
     bigger: () => update({ fontSize: clamp(settings.fontSize + 1, 14, 28) }),
     smaller: () => update({ fontSize: clamp(settings.fontSize - 1, 14, 28) }),
@@ -102,7 +113,6 @@ export function App({ initial }: { initial: Settings }) {
 
   // Opening the sidebar moves the page once, then plays that move back as a glide,
   // so the text never rewraps along the way.
-  const glideFrom = useRef<number | null>(null)
   useLayoutEffect(() => {
     const column = page.current?.firstElementChild
     const from = glideFrom.current
@@ -114,22 +124,35 @@ export function App({ initial }: { initial: Settings }) {
       { transform: [`translateX(${from - column.getBoundingClientRect().left}px)`, 'none'] },
       { duration: parseFloat(transitionDuration) * 1000, easing: transitionTimingFunction.split(/,(?![^(]*\))/)[0] },
     )
-  }, [settings.sidebar])
+  }, [sidebar])
 
-  // During a session everything but the page fades until the mouse moves.
+  // During a session everything but the page fades until the mouse moves. The sidebar slides
+  // away too, to centre the page, and stays away so a nudge of the mouse doesn't shift the text.
   const [awake, setAwake] = useState(true)
   useEffect(() => {
-    if (!timer.running) return setAwake(true)
-    let rest = setTimeout(() => setAwake(false), 1200)
-    const wake = (): void => {
+    if (!timer.running) return
+    const settle = (): void => {
+      // Not while a file is being renamed.
+      if (document.activeElement?.closest('.sidebar input')) return void (rest = setTimeout(settle, 1800))
+      beforeGlide()
+      setAwake(false)
+      setTucked(true)
+    }
+    let rest = setTimeout(settle, 1200)
+    const stir = (): void => {
       setAwake(true)
       clearTimeout(rest)
-      rest = setTimeout(() => setAwake(false), 1800)
+      rest = setTimeout(settle, 1800)
     }
-    addEventListener('mousemove', wake)
+    wake.current = stir
+    addEventListener('mousemove', stir)
     return () => {
+      wake.current = () => {}
       clearTimeout(rest)
-      removeEventListener('mousemove', wake)
+      removeEventListener('mousemove', stir)
+      beforeGlide()
+      setAwake(true)
+      setTucked(false)
     }
   }, [timer.running])
 
@@ -177,13 +200,13 @@ export function App({ initial }: { initial: Settings }) {
       data-style={style.id}
       data-scheme={settings.scheme}
       data-quiet={timer.running && !awake}
-      data-sidebar={settings.sidebar}
+      data-sidebar={sidebar}
       style={{ '--zoom': settings.fontSize / 18 } as React.CSSProperties}
     >
       {season !== 'off' && <Weather season={season} words={words} />}
 
       <nav className="nav chrome">
-        <SidebarButton style={style.id} open={settings.sidebar} hint={`${KEY}\\`} onClick={commands.sidebar} />
+        <SidebarButton style={style.id} open={sidebar} hint={`${KEY}\\`} onClick={commands.sidebar} />
         <NavItem hotkey="N" label="New" onClick={commands.new} />
         <TimerMenu timer={timer} minutes={settings.timerMinutes} hint={`${KEY}T`} onToggle={commands.timer} onMinutes={setMinutes} />
         <NavItem hotkey="D" label={deleteLocked ? 'Delete off' : 'Delete on'} lit={deleteLocked} onClick={commands['delete-lock']} />
@@ -192,7 +215,7 @@ export function App({ initial }: { initial: Settings }) {
         <NavItem hotkey="L" label={settings.scheme} onClick={commands.scheme} />
       </nav>
 
-      <aside className="sidebar chrome" inert={!settings.sidebar}>
+      <aside className="sidebar chrome" inert={!sidebar}>
         <p className="now">{title || 'blog.md'}</p>
         <section className="files">
           <h2>
