@@ -268,7 +268,10 @@ test('the app icon follows the style, and light and dark', async ({ drift }) => 
   expect([colorLight, medium, monoDark]).not.toContain('empty')
 })
 
-test('the sidebar glides open and shut without rewrapping the page', async ({ drift: { page } }) => {
+for (const size of [{ width: 1280, height: 800 }, { width: 900, height: 700 }]) test(`the sidebar glides open and shut at ${size.width} wide`, async ({ drift: { app, page } }) => {
+  await app.evaluate(({ BrowserWindow }, to) => BrowserWindow.getAllWindows()[0].setBounds(to), size)
+  const inner = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentBounds().width)
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(inner)
   const button = page.getByRole('button', { name: 'Files', exact: true })
   const sidebar = page.locator('.sidebar')
   // A slow machine drops frames while the app is still starting, so wait for a steady second.
@@ -288,7 +291,10 @@ test('the sidebar glides open and shut without rewrapping the page', async ({ dr
         seen.push({ left, width })
       }
       look()
+      const app = document.querySelector<HTMLElement>('.app')!
+      const before = app.dataset.sidebar
       document.querySelector<HTMLElement>('.sidebar-button')!.click()
+      while (app.dataset.sidebar === before) await new Promise(requestAnimationFrame)
       const start = performance.now()
       while (performance.now() - start < 900) {
         await new Promise(requestAnimationFrame)
@@ -297,13 +303,15 @@ test('the sidebar glides open and shut without rewrapping the page', async ({ dr
       return seen
     })
     const lefts = frames.map((frame) => frame.left)
+    const seen = JSON.stringify(frames)
     const [first, last] = [lefts[0], lefts.at(-1)!]
     expect(Math.abs(last - first)).toBeGreaterThan(20)
     // It passes through the middle instead of jumping, and never overshoots.
     const [low, high] = [Math.min(first, last), Math.max(first, last)]
-    expect(lefts.some((left) => left > low + 5 && left < high - 5)).toBe(true)
-    expect(lefts.every((left) => left >= low - 1 && left <= high + 1)).toBe(true)
-    expect(new Set(frames.map((frame) => Math.round(frame.width))).size).toBe(1)
+    expect(lefts.some((left) => left > low + 5 && left < high - 5), seen).toBe(true)
+    expect(lefts.every((left) => left >= low - 1 && left <= high + 1), seen).toBe(true)
+    // In a small window the column narrows to make room. That happens once, before it moves.
+    expect(new Set(frames.slice(1).map((frame) => Math.round(frame.width))).size, seen).toBe(1)
     await expect(button).toHaveAttribute('aria-expanded', String(open))
     await expect(sidebar).toBeVisible({ visible: open })
   }

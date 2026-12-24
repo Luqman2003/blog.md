@@ -4,8 +4,8 @@ export default defineConfig({
   timeout: 60_000,
   // Generous, because an Intel build on an Apple silicon Mac takes several seconds to start.
   expect: { timeout: 20_000 },
-  // Build machines start one copy at a time, the way a person would. No retries: a launch that fails once is a bug.
-  workers: process.env.CI ? 1 : 3,
-  fullyParallel: true,
+  // One copy of the app at a time, the way a person would run it: several fight over dragging and focus.
+  // No retries: a test that fails once is a bug.
+  workers: 1,
   reporter: 'list',
 })
