@@ -1,6 +1,16 @@
-# blog.md
+<div align="center">
+  <img src="docs/logo.svg" width="96" alt="blog.md logo">
+  <h1>blog.md</h1>
+  <p><strong>A quiet markdown writing app for macOS and Windows</strong></p>
+  <p>
+    <a href="https://github.com/Luqman2003/blog.md/releases/latest">Download</a> ·
+    <a href="#what-it-does">What it does</a> ·
+    <a href="#shortcuts">Shortcuts</a> ·
+    <a href="#run-it-from-source">Run it from source</a>
+  </p>
+</div>
 
-A quiet markdown writing app for macOS and Windows, with a real file tree, a freewriting timer, and weather that follows the seasons.
+blog.md has a real file tree, a freewriting timer, and weather that follows the seasons.
 
 ![Writing in blog.md: the window fades while the timer runs, then the seasons and styles change](docs/demo.gif)
 

@@ -16,8 +16,8 @@
     {
       "layers": [
         {
-          "name": "drift",
-          "image-name": "drift.svg",
+          "name": "b",
+          "image-name": "b.svg",
           "glass": false,
           "fill-specializations": [
             {
