@@ -37,6 +37,9 @@ const highlight = HighlightStyle.define([
   { tag: [t.processingInstruction, t.url, t.contentSeparator], color: 'var(--ink-3)' },
 ])
 
+/** The editor's own Mod-d selects the next matching word, which would swallow the shortcut for deleting. */
+const findKeymap = searchKeymap.filter(({ key }) => key !== 'Mod-d')
+
 /** Wraps the selection in a marker, or unwraps it when it is already there. */
 function toggleMark(mark: string): StateCommand {
   return ({ state, dispatch }) => {
@@ -96,7 +99,7 @@ export function Editor({ ref, docId, text, folder, placeholder: hint, deleteLock
           search({ top: true }),
           markdown({ base: markdownLanguage, codeLanguages: languages }),
           Prec.high(keymap.of([{ key: 'Mod-b', run: toggleMark('**') }, { key: 'Mod-i', run: toggleMark('*') }])),
-          keymap.of([...markdownKeymap, ...searchKeymap, indentWithTab, ...historyKeymap, ...defaultKeymap]),
+          keymap.of([...markdownKeymap, ...findKeymap, indentWithTab, ...historyKeymap, ...defaultKeymap]),
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on', 'aria-label': 'Entry' }),
           EditorView.scrollMargins.of(() => ({ top: 60, bottom: 120 })),

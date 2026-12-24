@@ -224,6 +224,23 @@ test('symbols come back on the line you are editing', async ({ blog: { page } })
   await expect(heading).toHaveText('Just write')
 })
 
+test('the editor leaves the app’s own shortcuts alone', async ({ blog: { app, page } }) => {
+  // A key the editor handles never reaches the menu, so the shortcut only works while the cursor is elsewhere.
+  const shortcuts = await app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu()!.items.flatMap((menu) => menu.submenu?.items ?? []).filter((item) => !item.role && item.accelerator).map((item) => String(item.accelerator)))
+  expect(shortcuts).toContain('CmdOrCtrl+D')
+  await page.locator('.md-h2').first().click()
+  const taken = await editor(page).evaluate((el, all) => all.filter((shortcut) => {
+    const key = shortcut.split('+').at(-1)!
+    const mac = window.api.platform === 'darwin'
+    return !el.dispatchEvent(new KeyboardEvent('keydown', {
+      key: key.toLowerCase(), keyCode: /[A-Z]/.test(key) ? key.charCodeAt(0) : 0,
+      metaKey: mac, ctrlKey: !mac, shiftKey: shortcut.includes('Shift'), bubbles: true, cancelable: true,
+    }))
+  }), shortcuts)
+  expect(taken).toEqual([])
+})
+
 test('ticking a box changes the file', async ({ blog: { page, file } }) => {
   await scrollTo(page, 'Lists and tasks')
   await page.locator('.md-checkbox').nth(1).click()
