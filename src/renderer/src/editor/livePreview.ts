@@ -1,8 +1,9 @@
 import { syntaxTree } from '@codemirror/language'
 import { StateField, type EditorState, type Extension, type Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
-import type { SyntaxNodeRef } from '@lezer/common'
+import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common'
 import { resolveImage } from './links'
+import { label } from './lists'
 
 /**
  * Renders markdown in place. Syntax is hidden with decorations, so the
@@ -228,12 +229,25 @@ function build(view: EditorView, folder: string): Built {
     for (let n = first; n <= last; n++) fn(doc.line(n).from, n - first, last - first)
   }
 
+  // Numbers count up from the first one, whatever the file says, which is how markdown reads everywhere else.
+  const numbers = new Map<number, number>()
+  const numberOf = (item: SyntaxNode): number => {
+    if (!numbers.has(item.from)) {
+      const items = item.parent!.getChildren('ListItem')
+      const first = parseInt(doc.sliceString(items[0].from, items[0].from + 9))
+      items.forEach((each, index) => numbers.set(each.from, first + index))
+    }
+    return numbers.get(item.from)!
+  }
+
   const visit = (node: SyntaxNodeRef): boolean | void => {
     const { name, from, to } = node
 
     const heading = /^(?:ATX|Setext)Heading(\d)$/.exec(name)
     if (heading) {
       const start = doc.lineAt(from)
+      // A lone dash under a line is the start of a bullet, not yet a heading.
+      if (name.startsWith('Setext') && /^[\s>]*[-=]\s*$/.test(doc.lineAt(to).text)) return
       out.push(line(`md-h md-h${heading[1]}${from === 0 ? ' md-first' : ''}`).range(start.from))
       if (name.startsWith('ATX') && !activeLines(from, to)) {
         for (const mark of node.node.getChildren('HeaderMark')) {
@@ -291,17 +305,31 @@ function build(view: EditorView, folder: string): Built {
         const mark = node.node.getChild('ListMark')
         if (!mark) return
         let depth = 0
-        for (let up = node.node.parent; up; up = up.parent) if (up.name === 'ListItem') depth++
+        let level = -1 // Numbered lists around this item, which decide between 1, i and a.
+        for (let up = node.node.parent; up; up = up.parent) {
+          if (up.name === 'ListItem') depth++
+          if (up.name === 'OrderedList') level++
+        }
         const start = doc.lineAt(from)
-        out.push(line('md-li', { style: `--depth:${depth}` }).range(start.from))
+        const roman = node.node.parent?.name === 'OrderedList' && level % 3 === 1 ? ' md-roman' : '' // ii. needs more room than 2.
+        out.push(line(`md-li${roman}`, { style: `--depth:${depth}` }).range(start.from))
         const contentStart = Math.min(start.to, mark.to + 1)
         const inMark = view.hasFocus && state.selection.ranges.some((r) => r.from < contentStart && r.to >= start.from)
         // Nested items inside a quote keep their raw indent, which holds the quote marks.
         const lead = /^\s*$/.test(doc.sliceString(start.from, mark.from)) ? start.from : mark.from
         if (!inMark && contentStart > mark.to) {
           const raw = doc.sliceString(mark.from, mark.to)
-          const label = /\d/.test(raw) ? raw : depth % 2 ? '◦' : '•'
-          replace(lead, contentStart, Decoration.replace({ widget: new Bullet(label, depth) }))
+          const text = /\d/.test(raw) ? label(numberOf(node.node), level) + raw.slice(-1) : depth % 2 ? '◦' : '•'
+          replace(lead, contentStart, Decoration.replace({ widget: new Bullet(text, depth) }))
+        }
+        // Further lines of the same item line up with its text.
+        for (const part of node.node.getChildren('Paragraph')) {
+          eachLine(part.from, part.to, (at) => {
+            if (at === start.from) return
+            out.push(line(`md-li-more${roman}`, { style: `--depth:${depth}` }).range(at))
+            const space = /^\s*/.exec(doc.lineAt(at).text)![0].length
+            if (!(view.hasFocus && state.selection.ranges.some((r) => r.from < at + space && r.to >= at))) replace(at, at + space)
+          })
         }
         return
       }

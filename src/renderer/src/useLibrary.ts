@@ -4,7 +4,6 @@ import { fileNameFrom } from '../../shared/text'
 import type { Settings, TreeNode } from '../../shared/types'
 
 const SAVE_DELAY = 400
-const UNTITLED = /^Untitled(?: \d+)?\.md$/
 
 export interface OpenPost extends Post {
   path: string
@@ -19,6 +18,11 @@ interface OnDisk {
 }
 
 const inside = (path: string, folder: string): boolean => path === folder || path.startsWith(`${folder}/`)
+/** Whether a file is still named after this title, give or take the number that keeps names apart. */
+const namedAfter = (title: string, path: string): boolean => {
+  const name = path.split('/').pop()!.replace(/\.[^.]+$/, '')
+  return [fileNameFrom(title), 'Untitled'].some((base) => base && name.startsWith(base) && /^(?: \d+)?$/.test(name.slice(base.length)))
+}
 const today = (): string => {
   const now = new Date()
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
@@ -29,6 +33,9 @@ export function useLibrary(initial: Settings) {
   const [tree, setTree] = useState<TreeNode[]>([])
   const [post, setPostState] = useState<OpenPost | null>(null)
   const [conflict, setConflict] = useState<string | null>(null)
+  const [missing, setMissing] = useState(false)
+  const missingNow = useRef(missing)
+  missingNow.current = missing
   const [error, setError] = useState<string | null>(null)
 
   // The live values. Saving reads these, never a render's stale copy.
@@ -40,6 +47,8 @@ export function useLibrary(initial: Settings) {
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const version = useRef(0)
   const author = useRef(initial.author)
+  /** The title the open file was last seen or named with. */
+  const titled = useRef('')
 
   /** Runs file operations one at a time so a save can never race a rename or a move. */
   const serial = useCallback(<T>(work: () => Promise<T>): Promise<T | undefined> => {
@@ -58,7 +67,9 @@ export function useLibrary(initial: Settings) {
     dirty.current = false
     blocked.current = false
     setConflict(null)
+    setMissing(false)
     open.current = { path, id: `${path}#${++version.current}`, ...parsePost(crlf ? raw.replaceAll('\r\n', '\n') : raw) }
+    titled.current = getMeta(open.current.meta, 'title')
     setPostState(open.current)
   }, [])
 
@@ -68,11 +79,25 @@ export function useLibrary(initial: Settings) {
     dirty.current = false
     blocked.current = false
     setConflict(null)
+    setMissing(false)
     setPostState(null)
     void window.api.setSettings({ lastFile: null })
   }, [])
 
   const refresh = useCallback(async () => setTree(await window.api.list()), [])
+
+  /** Points the open post at its new address after it, or a folder above it, moved. */
+  const follow = useCallback((from: string, to: string) => {
+    if (from === to || !open.current || !inside(open.current.path, from)) return
+    open.current = { ...open.current, path: to + open.current.path.slice(from.length) }
+    setPostState(open.current)
+    void window.api.setSettings({ lastFile: open.current.path })
+  }, [])
+
+  const lose = useCallback(() => {
+    blocked.current = true
+    setMissing(true)
+  }, [])
 
   /** Writes the open post if it changed. Resolves true once nothing is left unsaved. Call inside `serial`. */
   const saveNow = useCallback(async (): Promise<boolean> => {
@@ -87,6 +112,13 @@ export function useLibrary(initial: Settings) {
         const result = await window.api.write(current.path, text, disk.current.text)
         if (result.ok) {
           disk.current = { ...disk.current, text }
+        } else if ('movedTo' in result) {
+          dirty.current = true
+          if (!result.movedTo) {
+            lose()
+            return false
+          }
+          follow(current.path, result.movedTo)
         } else {
           dirty.current = true
           blocked.current = true
@@ -99,7 +131,7 @@ export function useLibrary(initial: Settings) {
       }
     }
     return true
-  }, [])
+  }, [follow, lose])
 
   const save = useCallback(async () => (await serial(saveNow)) ?? false, [serial, saveNow])
 
@@ -144,14 +176,6 @@ export function useLibrary(initial: Settings) {
     return path
   }), [serial, refresh])
 
-  /** Points the open post at its new address after it, or a folder above it, moved. */
-  const follow = useCallback((from: string, to: string) => {
-    if (!open.current || !inside(open.current.path, from)) return
-    open.current = { ...open.current, path: to + open.current.path.slice(from.length) }
-    setPostState(open.current)
-    void window.api.setSettings({ lastFile: open.current.path })
-  }, [])
-
   const relocate = useCallback((from: string, work: () => Promise<string>) => serial(async () => {
     if (open.current && inside(open.current.path, from) && !(await saveNow())) return
     const to = await work()
@@ -172,18 +196,25 @@ export function useLibrary(initial: Settings) {
     await refresh()
   }), [serial, saveNow, close, refresh])
 
-  /** A new entry takes its file name from its title, once. After that the name is yours. */
+  /** A file named after its title keeps following it. Once you name the file yourself, that name stays. */
   const nameAfterTitle = useCallback(() => {
-    const current = open.current
-    if (!current || !UNTITLED.test(current.path.split('/').pop()!)) return
-    const name = fileNameFrom(getMeta(current.meta, 'title'))
-    if (!name || UNTITLED.test(`${name}.md`)) return
+    const id = open.current?.id
     void serial(async () => {
-      if (open.current?.path !== current.path || !(await saveNow())) return
+      if (!open.current || open.current.id !== id) return
+      const title = getMeta(open.current.meta, 'title')
+      const name = fileNameFrom(title)
+      if (!name || title === titled.current) return
+      // Saving first also finds out whether another app has renamed the file.
+      if (!(await saveNow())) return
+      const { path } = open.current
+      const follows = namedAfter(titled.current, path)
+      titled.current = title
+      if (!follows || namedAfter(title, path) && !/^Untitled/.test(path.split('/').pop()!)) return
+      const extension = path.slice(path.lastIndexOf('.'))
       // If the name is taken, add a number instead of making the writer deal with it.
       for (let n = 1; n < 100; n++) {
         try {
-          follow(current.path, await window.api.rename(current.path, `${name}${n > 1 ? ` ${n}` : ''}.md`))
+          follow(path, await window.api.rename(path, `${name}${n > 1 ? ` ${n}` : ''}${extension}`))
           break
         } catch (reason) {
           if (!String(reason).includes('already exists')) throw reason
@@ -205,6 +236,21 @@ export function useLibrary(initial: Settings) {
     void save()
   }, [conflict, show, save])
 
+  /** The file is gone from the library: put it back where it was, or let it go. */
+  const resolveMissing = useCallback((keep: boolean) => {
+    if (!keep) return close()
+    void serial(async () => {
+      const current = open.current
+      if (!current) return
+      let text = composePost(current)
+      if (disk.current.crlf) text = text.replaceAll('\n', '\r\n')
+      if (!(await window.api.find(current.path))) await window.api.write(current.path, text, null)
+      blocked.current = false
+      setMissing(false)
+      await refresh()
+    })
+  }, [serial, close, refresh])
+
   const chooseRoot = useCallback(() => serial(async () => {
     if (!(await saveNow())) return
     const settings = await window.api.chooseRoot()
@@ -217,11 +263,20 @@ export function useLibrary(initial: Settings) {
   // Another app changed something in the folder.
   useEffect(() => window.api.onLibraryChange(() => void serial(async () => {
     await refresh()
-    const current = open.current
-    if (!current || dirty.current || blocked.current) return // The next save will notice a clash.
-    const text = await window.api.read(current.path).catch(() => null)
-    if (text !== null && text !== disk.current.text && !dirty.current) show(current.path, text)
-  })), [serial, refresh, show])
+    if (!open.current) return
+    const path = await window.api.find(open.current.path)
+    if (!path) return lose()
+    follow(open.current.path, path)
+    if (missingNow.current) {
+      // It came back, for example with Undo in Finder.
+      blocked.current = false
+      setMissing(false)
+      if (dirty.current) return void save()
+    }
+    if (dirty.current || blocked.current) return // The next save will notice a clash.
+    const text = await window.api.read(path).catch(() => null)
+    if (text !== null && text !== disk.current.text && !dirty.current) show(path, text)
+  })), [serial, refresh, show, follow, lose, save])
 
   useEffect(() => window.api.onFlush(save), [save])
 
@@ -235,8 +290,8 @@ export function useLibrary(initial: Settings) {
   }, [])
 
   return {
-    tree, post, conflict, error,
+    tree, post, conflict, missing, error,
     clearError: () => setError(null),
-    openFile, create, createFolder, rename, move, trash, edit, editMeta, nameAfterTitle, resolveConflict, chooseRoot, save,
+    openFile, create, createFolder, rename, move, trash, edit, editMeta, nameAfterTitle, resolveConflict, resolveMissing, chooseRoot, save,
   }
 }

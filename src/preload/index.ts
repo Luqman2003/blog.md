@@ -11,6 +11,7 @@ const api: Api = {
   platform: process.platform,
   list: () => ipcRenderer.invoke('library:list'),
   read: (path) => ipcRenderer.invoke('library:read', path),
+  find: (path) => ipcRenderer.invoke('library:find', path),
   write: (path, text, expected) => ipcRenderer.invoke('library:write', path, text, expected),
   create: (folder, name, text) => ipcRenderer.invoke('library:create', folder, name, text),
   createFolder: (parent, name) => ipcRenderer.invoke('library:create-folder', parent, name),

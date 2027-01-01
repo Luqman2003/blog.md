@@ -66,3 +66,47 @@ it('refuses files that are not UTF-8 rather than corrupting them', async () => {
   await fs.writeFile(path.join(root, 'latin.txt'), Buffer.from([0x63, 0x61, 0x66, 0xe9]))
   await expect(library.read('latin.txt')).rejects.toThrow('UTF-8')
 })
+
+it('finds a file another app renamed or moved, and never brings the old name back', async () => {
+  const text = await library.read('a.md')
+  await fs.rename(path.join(root, 'a.md'), path.join(root, 'b.md'))
+  expect(await library.write('a.md', 'two', text)).toEqual({ ok: false, movedTo: 'b.md' })
+  expect(await library.write('b.md', 'two', text)).toEqual({ ok: true })
+  // Saving replaces the file, so it has to be recognised again afterwards.
+  await fs.rename(path.join(root, 'b.md'), path.join(root, 'posts', 'c.md'))
+  await fs.rename(path.join(root, 'posts'), path.join(root, 'essays'))
+  expect(await library.find('b.md')).toBe('essays/c.md')
+  expect(await library.read('essays/c.md')).toBe('two')
+  expect(await fs.readdir(root)).toEqual(['essays'])
+})
+
+it('follows a file renamed here first and elsewhere second', async () => {
+  await fs.writeFile(path.join(root, 'posts', 'in.md'), 'x')
+  await library.read('posts/in.md')
+  await library.rename('posts', 'essays')
+  await fs.rename(path.join(root, 'essays', 'in.md'), path.join(root, 'out.md'))
+  expect(await library.find('essays/in.md')).toBe('out.md')
+})
+
+it('notices a new name even when another file has taken the old one', async () => {
+  const text = await library.read('a.md')
+  await fs.rename(path.join(root, 'a.md'), path.join(root, 'b.md'))
+  await fs.writeFile(path.join(root, 'a.md'), 'someone else')
+  expect(await library.write('a.md', 'two', text)).toEqual({ ok: false, movedTo: 'b.md' })
+})
+
+it('says when a file is gone, and can put it back', async () => {
+  const text = await library.read('a.md')
+  await fs.rm(path.join(root, 'a.md'))
+  expect(await library.write('a.md', 'two', text)).toEqual({ ok: false, movedTo: null })
+  expect(await library.write('a.md', 'two', null)).toEqual({ ok: true })
+  expect(await library.read('a.md')).toBe('two')
+})
+
+it('treats a file saved by replacing it as the same file', async () => {
+  await library.read('a.md')
+  await fs.writeFile(path.join(root, 'new.tmp'), 'theirs')
+  await fs.rename(path.join(root, 'new.tmp'), path.join(root, 'a.md'))
+  expect(await library.find('a.md')).toBe('a.md')
+  expect(await library.write('a.md', 'mine', 'one')).toEqual({ ok: false, diskText: 'theirs' })
+})

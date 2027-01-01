@@ -32,7 +32,7 @@ blog.md used to be called Drift. It picks up your settings and keeps using the s
 ## What it does
 
 - **Freewriting.** Start the timer and everything but the page fades. Turn deleting off and the only way is forward.
-- **Plain files.** Your library is an ordinary folder of markdown. Nest folders, drag things around, rename, and open the same files in any other app.
+- **Plain files.** Your library is an ordinary folder of markdown. Nest folders, drag things around, rename, and open the same files in any other app. If you rename or move one in Finder while it's open, blog.md follows it.
 - **Markdown in place.** Headings, lists, tasks, quotes, tables, images and highlighted code render as you write. The symbols come back on the line you are editing.
 - **Safe saving.** Entries save as you type. If another app changes a file you are editing, blog.md asks before replacing either version.
 - **Seasons.** Snow in winter, a meadow in spring that grows with your word count, fireflies in summer, leaves in autumn. All at 12 frames a second, on purpose.
@@ -59,6 +59,9 @@ Use Ctrl in place of ⌘ on Windows.
 | ⌘J | Next style |
 | ⌘L | Light or dark |
 | ⌘\ | Show or hide the files |
+| ⌘B / ⌘I / ⌘K | Bold / italic / link, for the selection or the word at the cursor |
+| Tab / ⇧Tab | Move a list item in or out |
+| ⇧Return | New line in the same list item |
 | ⌘F | Find |
 | ⌘+ / ⌘- | Text size |
 | ⌘O | Use a different folder |

@@ -305,13 +305,19 @@ export function App({ initial }: { initial: Settings }) {
         )}
       </main>
 
-      {(library.conflict !== null || library.error) && (
+      {(library.conflict !== null || library.missing || library.error) && (
         <div className="notice" role="alert">
           {library.conflict !== null ? (
             <>
               <span>Another app changed this file while you were writing.</span>
               <button type="button" onClick={() => library.resolveConflict('mine')}>Keep mine</button>
               <button type="button" onClick={() => library.resolveConflict('theirs')}>Use theirs</button>
+            </>
+          ) : library.missing ? (
+            <>
+              <span>This file was deleted or moved out of your library.</span>
+              <button type="button" onClick={() => library.resolveMissing(true)}>Put it back</button>
+              <button type="button" onClick={() => library.resolveMissing(false)}>Close it</button>
             </>
           ) : (
             <>

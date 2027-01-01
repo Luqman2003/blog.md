@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { _electron, expect, test as base, type ElectronApplication, type Page } from '@playwright/test'
@@ -117,6 +117,95 @@ test.describe('with files', () => {
     await page.keyboard.type('!')
     await expect.poll(() => file('essays/deep/three.md')).toBe('third!')
     expect(existsSync(path.join(root, 'posts'))).toBe(false)
+  })
+
+  test('a file renamed in Finder stays the same post, whatever its title does next', async ({ blog }) => {
+    const { page, root, file } = blog
+    const names = () => readdirSync(root).filter((name) => /untitled|name|title/i.test(name)).sort()
+    await command(blog, 'new')
+    await expect(page.locator('.title')).toBeFocused()
+    await editor(page).click()
+    await page.keyboard.type('before')
+    await expect.poll(() => existsSync(path.join(root, 'Untitled.md')) && file('Untitled.md')).toContain('before')
+    renameSync(path.join(root, 'Untitled.md'), path.join(root, 'My name.md'))
+    await expect(row(page, 'My name')).toHaveAttribute('aria-selected', 'true')
+    await page.locator('.title').click()
+    await page.keyboard.type('A title')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => file('My name.md')).toContain('title: A title')
+    // Typing straight through a rename, before the app has heard about it.
+    await editor(page).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' and')
+    renameSync(path.join(root, 'My name.md'), path.join(root, 'posts/My name 2.md'))
+    await page.keyboard.type(' after')
+    await expect.poll(() => file('posts/My name 2.md')).toContain('before and after')
+    await page.waitForTimeout(600)
+    expect(names()).toEqual([])
+  })
+
+  test('a file named after its title follows it until you name it yourself', async ({ blog }) => {
+    const { page, root, file } = blog
+    const retitle = async (title: string) => {
+      await page.locator('.title').click()
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.type(title)
+      await page.keyboard.press('Enter')
+    }
+    await command(blog, 'new')
+    await expect(page.locator('.title')).toBeFocused()
+    await retitle('First')
+    await expect.poll(() => existsSync(path.join(root, 'First.md'))).toBe(true)
+    await retitle('Second')
+    await expect.poll(() => existsSync(path.join(root, 'Second.md'))).toBe(true)
+    renameSync(path.join(root, 'Second.md'), path.join(root, 'Mine.md'))
+    await expect(row(page, 'Mine')).toBeVisible()
+    await retitle('Third')
+    await expect.poll(() => file('Mine.md')).toContain('title: Third')
+    await page.waitForTimeout(500)
+    expect(readdirSync(root).filter((name) => /First|Second|Third|Untitled/.test(name))).toEqual([])
+  })
+
+  test('a file deleted in Finder asks before coming back', async ({ blog: { page, root, file } }) => {
+    await row(page, 'two').click()
+    await expect(editor(page)).toHaveText('second')
+    rmSync(path.join(root, 'two.md'))
+    await expect(page.getByRole('alert')).toContainText('deleted or moved out')
+    await editor(page).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+    await page.waitForTimeout(600)
+    expect(existsSync(path.join(root, 'two.md'))).toBe(false)
+    await page.getByRole('button', { name: 'Put it back' }).click()
+    await expect.poll(() => existsSync(path.join(root, 'two.md')) && file('two.md')).toBe('second!')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    rmSync(path.join(root, 'two.md'))
+    await page.getByRole('button', { name: 'Close it' }).click()
+    await expect(page.locator('.empty')).toBeVisible()
+  })
+
+  test('numbered lists nest as you type, and the file stays plain markdown', async ({ blog: { page, file } }) => {
+    await row(page, 'two').click()
+    await editor(page).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('1. s')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('asds')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('more')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('deep')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('dd')
+    await expect(page.locator('.md-bullet')).toHaveText(['1.', 'i.', 'ii.', 'a.', '2.'])
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('the end')
+    await expect.poll(() => file('two.md')).toBe('1. s\n   1. asds\n   2. more\n      1. deep\n2. dd\n\nthe end')
   })
 
   test('dragging a file into a folder moves it', async ({ blog: { page, root } }) => {

@@ -1,12 +1,13 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown'
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { search, searchKeymap } from '@codemirror/search'
-import { EditorSelection, EditorState, Prec, type StateCommand } from '@codemirror/state'
+import { EditorState, Prec } from '@codemirror/state'
 import { EditorView, keymap, placeholder } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react'
+import { markdownKeys, wrap } from './commands'
 import { livePreview } from './livePreview'
 
 export interface EditorHandle {
@@ -40,32 +41,6 @@ const highlight = HighlightStyle.define([
 /** The editor's own Mod-d selects the next matching word, which would swallow the shortcut for deleting. */
 const findKeymap = searchKeymap.filter(({ key }) => key !== 'Mod-d')
 
-/** Wraps the selection in a marker, or unwraps it when it is already there. */
-function toggleMark(mark: string): StateCommand {
-  return ({ state, dispatch }) => {
-    const size = mark.length
-    dispatch(
-      state.update(
-        state.changeByRange((range) => {
-          const wrapped = state.sliceDoc(range.from - size, range.from) === mark && state.sliceDoc(range.to, range.to + size) === mark
-          if (wrapped) {
-            return {
-              changes: [{ from: range.from - size, to: range.from }, { from: range.to, to: range.to + size }],
-              range: EditorSelection.range(range.from - size, range.to - size),
-            }
-          }
-          return {
-            changes: [{ from: range.from, insert: mark }, { from: range.to, insert: mark }],
-            range: EditorSelection.range(range.from + size, range.to + size),
-          }
-        }),
-        { userEvent: 'input', scrollIntoView: true },
-      ),
-    )
-    return true
-  }
-}
-
 export function Editor({ ref, docId, text, folder, placeholder: hint, deleteLocked, onChange }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView>(null)
@@ -97,9 +72,14 @@ export function Editor({ ref, docId, text, folder, placeholder: hint, deleteLock
         extensions: [
           history(),
           search({ top: true }),
-          markdown({ base: markdownLanguage, codeLanguages: languages }),
-          Prec.high(keymap.of([{ key: 'Mod-b', run: toggleMark('**') }, { key: 'Mod-i', run: toggleMark('*') }])),
-          keymap.of([...markdownKeymap, ...findKeymap, indentWithTab, ...historyKeymap, ...defaultKeymap]),
+          markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: false }),
+          Prec.high(keymap.of(markdownKeys)),
+          EditorView.inputHandler.of((view, _from, _to, typed) => {
+            const tr = view.composing ? null : wrap(view.state, typed)
+            if (tr) view.dispatch(tr)
+            return tr !== null
+          }),
+          keymap.of([...findKeymap, ...historyKeymap, ...defaultKeymap]),
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on', 'aria-label': 'Entry' }),
           EditorView.scrollMargins.of(() => ({ top: 60, bottom: 120 })),

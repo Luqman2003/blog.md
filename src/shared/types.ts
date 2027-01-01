@@ -24,7 +24,11 @@ export interface Settings {
   author: string
 }
 
-export type WriteResult = { ok: true } | { ok: false; diskText: string }
+export type WriteResult =
+  | { ok: true }
+  | { ok: false; diskText: string }
+  /** Another app renamed or moved the file, or took it out of the library (null). */
+  | { ok: false; movedTo: string | null }
 
 export type Command =
   | 'new' | 'new-folder' | 'save' | 'timer' | 'delete-lock' | 'weather'
@@ -39,6 +43,8 @@ export interface Api {
   platform: string
   list(): Promise<TreeNode[]>
   read(path: string): Promise<string>
+  /** Where a file is now, in case another app renamed or moved it. */
+  find(path: string): Promise<string | null>
   write(path: string, text: string, expected: string | null): Promise<WriteResult>
   create(folder: string, name: string, text: string): Promise<string>
   createFolder(parent: string, name: string): Promise<string>

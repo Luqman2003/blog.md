@@ -198,6 +198,7 @@ function buildMenu(): void {
 function handleIpc(): void {
   ipcMain.handle('library:list', () => library.list())
   ipcMain.handle('library:read', (_e, file: string) => library.read(file))
+  ipcMain.handle('library:find', (_e, file: string) => library.find(file))
   ipcMain.handle('library:write', (_e, file: string, text: string, expected: string | null) => library.write(file, text, expected))
   ipcMain.handle('library:create', (_e, folder: string, name: string, text: string) => library.create(folder, name, text))
   ipcMain.handle('library:create-folder', (_e, parent: string, name: string) => library.createFolder(parent, name))

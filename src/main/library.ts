@@ -10,6 +10,9 @@ const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base'
 
 /** Every file operation, confined to one folder on disk. */
 export class Library {
+  /** Which file on disk each path was when it was last read or written, so it can be found under a new name. */
+  private readonly known = new Map<string, string>()
+
   constructor(readonly root: string) {}
 
   /** Resolves a library path, refusing anything that leaves the root (including through symlinks). */
@@ -52,7 +55,9 @@ export class Library {
 
   async read(file: string): Promise<string> {
     this.assertText(file)
-    const bytes = await fs.readFile(await this.resolve(file))
+    const full = await this.resolve(file)
+    const bytes = await fs.readFile(full)
+    await this.remember(file, full)
     try {
       return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
     } catch {
@@ -61,13 +66,56 @@ export class Library {
     }
   }
 
+  private async remember(file: string, full: string): Promise<void> {
+    const id = await identify(full)
+    if (id) this.known.set(file, id)
+  }
+
+  /** Where a file is now, if another app renamed or moved it. Null when it is no longer in the library. */
+  async find(file: string): Promise<string | null> {
+    const full = await this.resolve(file)
+    const id = await identify(full)
+    const known = this.known.get(file)
+    if (id && (!known || id === known)) {
+      // On case-insensitive disks the old spelling still opens the file.
+      const real = path.join(path.dirname(full), path.basename(await fs.realpath(full)))
+      return real !== full && real.toLowerCase() === full.toLowerCase() ? this.adopt(file, this.relative(real)) : file
+    }
+    const moved = known && (await this.search(await this.list(), known))
+    if (moved) return this.adopt(file, moved)
+    // Many apps save by putting a new file in the old one's place, which is still the same post.
+    return id ? file : null
+  }
+
+  private async search(nodes: TreeNode[], id: string): Promise<string | null> {
+    for (const node of nodes) {
+      const found = node.children ? await this.search(node.children, id) : (await identify(path.join(this.root, node.path))) === id && node.path
+      if (found) return found
+    }
+    return null
+  }
+
+  private adopt(from: string, to: string): string {
+    for (const [file, id] of [...this.known]) {
+      if (file !== from && !file.startsWith(`${from}/`)) continue
+      this.known.delete(file)
+      this.known.set(to + file.slice(from.length), id)
+    }
+    return to
+  }
+
   /**
    * Saves through a temporary file so a crash can't leave half a post behind.
    * `expected` is what the editor last saw on disk; if another app has changed
-   * the file since, nothing is written and the newer text is returned.
+   * the file since, nothing is written and the newer text is returned. If it was
+   * renamed or moved, nothing is written either, so the old name never comes back.
    */
   async write(file: string, text: string, expected: string | null): Promise<WriteResult> {
     this.assertText(file)
+    if (expected !== null) {
+      const now = await this.find(file)
+      if (now !== file) return { ok: false, movedTo: now }
+    }
     const full = await this.resolve(file)
     const target = await fs.realpath(full).catch(() => full)
     const stat = await fs.stat(target).catch(() => null)
@@ -85,6 +133,7 @@ export class Library {
       await fs.rm(temporary, { force: true })
       throw error
     }
+    await this.remember(file, full)
     return { ok: true }
   }
 
@@ -142,7 +191,7 @@ export class Library {
     const itself = b && a.ino === b.ino && a.dev === b.dev
     if (b && !itself) throw new Error(`“${path.basename(target)}” already exists there.`)
     await fs.rename(source, target)
-    return this.relative(target)
+    return this.adopt(this.relative(source), this.relative(target))
   }
 
   private assertText(file: string): void {
@@ -153,6 +202,10 @@ export class Library {
     if (full === path.resolve(this.root)) throw new Error('That is the library folder itself.')
   }
 }
+
+/** A file's number on its disk, which stays the same when it is renamed. */
+const identify = (full: string): Promise<string | null> =>
+  fs.stat(full, { bigint: true }).then(({ dev, ino }) => `${dev}:${ino}`, () => null)
 
 function within(parent: string, child: string): boolean {
   const relative = path.relative(parent, child)
