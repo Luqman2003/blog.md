@@ -26,6 +26,10 @@ The symbols tuck themselves away when your cursor is somewhere else. Click into 
 
 > Quotes look like this.
 
+### Photos, files and HTML
+
+Drop a photo, a video or any other file anywhere on this page. Type / on an empty line to see what else can go here, from tables to <kbd>HTML</kbd>.
+
 ### Code
 
 \`\`\`ts

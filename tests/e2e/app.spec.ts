@@ -305,6 +305,116 @@ test.describe('with files', () => {
   })
 })
 
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+/** A real drop of real files, the way Finder or Explorer would do it. */
+async function dropFiles({ page }: Blog, files: string[], x: number, y: number): Promise<void> {
+  const cdp = await page.context().newCDPSession(page)
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+    await cdp.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files, dragOperationsMask: 1 } })
+    if (type === 'dragOver') await expect(page.locator('.drop-line')).toBeVisible()
+  }
+  await expect(page.locator('.drop-line')).toBeHidden()
+}
+
+test.describe('photos, files and HTML', () => {
+  test.use({ seed: {
+    'post.md': 'First\n\nLast',
+    'folder/other.md': 'hello',
+    'html.md': '<div align="center">\n\n# Big *title*\n\n<img src="missing.png" alt="gone" onerror="window.ran=1">\n\n</div>\n\nPress <kbd>K</kbd> for H<sub>2</sub>O\n\n<details onclick="window.ran=1"><summary>More</summary>inside <a href="javascript:window.ran=1">js</a><script>window.ran=1</script><iframe src="https://example.com"></iframe></details>\n\nend',
+  } })
+
+  test('any file can be dropped in, and stays attached when the post moves', async ({ blog }) => {
+    const { page, root, file } = blog
+    const from = path.join(root, '..')
+    writeFileSync(path.join(from, 'My photo.png'), PNG)
+    writeFileSync(path.join(from, 'paper.pdf'), '%PDF-1.4')
+    writeFileSync(path.join(from, 'notes.txt'), 'not to be pasted in')
+    await row(page, 'post').click()
+    const first = (await page.locator('.cm-line', { hasText: 'First' }).boundingBox())!
+    await dropFiles(blog, ['My photo.png', 'paper.pdf', 'notes.txt'].map((name) => path.join(from, name)), first.x + 30, first.y + first.height - 3)
+    await expect.poll(() => file('post.md')).toBe('First\n\n![](assets/My-photo.png)\n\n[paper.pdf](assets/paper.pdf)\n\n[notes.txt](assets/notes.txt)\n\nLast')
+    const loaded = () => page.locator('.md-figure img').evaluate((img: HTMLImageElement) => img.naturalWidth)
+    await expect.poll(loaded).toBe(1)
+    await row(page, 'post').dragTo(row(page, 'folder'))
+    await expect.poll(() => existsSync(path.join(root, 'folder/post.md')) && file('folder/post.md')).toContain('![](../assets/My-photo.png)')
+    await expect.poll(loaded).toBe(1)
+    await page.locator('.md-link', { hasText: 'notes.txt' }).click({ modifiers: ['ControlOrMeta'] })
+    await expect(editor(page)).toHaveText('not to be pasted in')
+  })
+
+  test('a screenshot can be pasted, and a file picked from the "/" menu', async ({ blog: { page, file } }) => {
+    await row(page, 'post').click()
+    await editor(page).click()
+    await page.keyboard.press('ControlOrMeta+End')
+    await editor(page).evaluate((el, bytes) => {
+      const clipboardData = new DataTransfer()
+      clipboardData.items.add(new File([new Uint8Array(bytes)], 'image.png', { type: 'image/png' }))
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    }, [...PNG])
+    await expect.poll(() => file('post.md')).toBe('First\n\nLast\n\n![](assets/image.png)\n\n')
+    await expect(page.locator('.md-figure img')).toBeVisible()
+    await page.keyboard.type('/')
+    await expect(page.getByRole('option')).toHaveCount(11)
+    const choosing = page.waitForEvent('filechooser')
+    await page.waitForTimeout(150) // The menu ignores Enter for a moment after it opens.
+    await page.keyboard.press('Enter')
+    await (await choosing).setFiles({ name: 'plan.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') })
+    await expect.poll(() => file('post.md')).toContain('![](assets/image.png)\n\n[plan.zip](assets/plan.zip)')
+  })
+
+  test('HTML renders, turns back into code to edit, and never runs', async ({ blog }) => {
+    const { page, errors } = blog
+    await row(page, 'html').click()
+    const box = page.locator('.md-html').first()
+    await expect(box.locator('h1')).toHaveText('Big title')
+    await expect(box).toContainText('Not found: gone')
+    await expect(page.locator('kbd')).toHaveText('K')
+    await expect(page.locator('sub')).toHaveText('2')
+    await page.locator('summary').click()
+    await expect(page.locator('details')).toHaveAttribute('open')
+    await page.locator('details a').click({ modifiers: ['ControlOrMeta'] })
+    expect(await page.locator('.md-html').evaluateAll((all) => all.map((el) => el.querySelectorAll('script, iframe, [onclick], [onerror], [href]').length))).toEqual([0, 0])
+    expect(await page.evaluate(() => 'ran' in window)).toBe(false)
+
+    await box.locator('h1').click()
+    await expect(page.locator('.md-html-source').first()).toHaveText('<div align="center">')
+    await page.locator('.cm-line', { hasText: 'end' }).click()
+    await expect(page.locator('.md-html')).toHaveCount(2)
+    // The arrow keys go in as well.
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
+    await expect(page.locator('.md-html')).toHaveCount(1)
+    await row(page, 'post').click()
+    await expect(editor(page)).toContainText('Last')
+    await page.waitForTimeout(300) // Let the last request for the missing picture fail.
+    // The missing picture, and the window refusing the handlers, are the point here.
+    expect(errors.filter((error) => !/404|inline event handler/.test(error))).toEqual([])
+    errors.length = 0
+  })
+
+  test('the "/" menu starts an HTML block that renders once you leave it', async ({ blog: { page, file } }) => {
+    await row(page, 'post').click()
+    await editor(page).click()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('/html')
+    await expect(page.getByRole('option')).toHaveText([/HTML/])
+    await page.waitForTimeout(150)
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('<b>Bold</b> move')
+    await expect(page.locator('.md-html')).toHaveCount(0)
+    await expect.poll(() => file('post.md')).toBe('First\n\nLast\n\n<div>\n  <b>Bold</b> move\n</div>')
+    await page.locator('.cm-line', { hasText: 'First' }).click()
+    await expect(page.locator('.md-html b')).toHaveText('Bold')
+    // Anywhere else a slash is a slash.
+    await page.keyboard.press('End')
+    await page.keyboard.type(' and/or')
+    await page.waitForTimeout(200)
+    await expect(page.getByRole('option')).toHaveCount(0)
+  })
+})
+
 test('symbols come back on the line you are editing', async ({ blog: { page } }) => {
   const heading = page.locator('.md-h2').first()
   await heading.click()

@@ -51,6 +51,10 @@ export interface Api {
   rename(path: string, name: string): Promise<string>
   move(path: string, folder: string): Promise<string>
   trash(path: string, kind: TreeNode['kind']): Promise<boolean>
+  /** Copies a dropped or pasted file in next to the posts in a folder, and says where it is. */
+  addFile(folder: string, file: File): Promise<string>
+  /** Opens a file from a post in its own app. */
+  openFile(path: string): Promise<void>
   reveal(path: string): Promise<void>
   chooseRoot(): Promise<Settings | null>
   getSettings(): Promise<Settings>

@@ -1,8 +1,10 @@
 import { syntaxTree } from '@codemirror/language'
-import { StateField, type EditorState, type Extension, type Range } from '@codemirror/state'
-import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
+import { Facet, Prec, StateEffect, StateField, type EditorState, type Extension, type Range } from '@codemirror/state'
+import { Decoration, EditorView, keymap, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common'
-import { resolveImage } from './links'
+import { kindOf } from '../../../shared/files'
+import { Html, htmlRegions, INLINE_TAGS, showsSomething, textStyle } from './html'
+import { mediaUrl } from './links'
 import { label } from './lists'
 
 /**
@@ -10,6 +12,9 @@ import { label } from './lists'
  * document itself is always the plain text that ends up in the file, and it
  * reappears wherever the selection touches it.
  */
+
+/** The folder the open post is in, which its photos are found from. */
+export const postFolder = Facet.define<string, string>({ combine: (values) => values[0] ?? '' })
 
 class Bullet extends WidgetType {
   constructor(readonly label: string, readonly depth: number) {
@@ -52,6 +57,15 @@ class Checkbox extends WidgetType {
   }
 }
 
+class Break extends WidgetType {
+  eq(): boolean {
+    return true
+  }
+  toDOM(): HTMLElement {
+    return document.createElement('br')
+  }
+}
+
 class Rule extends WidgetType {
   eq(): boolean {
     return true
@@ -73,16 +87,19 @@ class Picture extends WidgetType {
   toDOM(view: EditorView): HTMLElement {
     const figure = document.createElement('span')
     figure.className = 'md-figure'
-    const image = document.createElement('img')
-    image.src = this.src
-    image.alt = this.alt
-    image.addEventListener('load', () => view.requestMeasure())
-    image.addEventListener('error', () => {
+    const kind = kindOf(this.src)
+    const media = document.createElement(kind === 'video' || kind === 'audio' ? kind : 'img')
+    media.src = this.src
+    if (media instanceof HTMLImageElement) media.alt = this.alt
+    else media.controls = true
+    media.addEventListener('load', () => view.requestMeasure())
+    media.addEventListener('loadedmetadata', () => view.requestMeasure())
+    media.addEventListener('error', () => {
       figure.classList.add('missing')
-      figure.textContent = `Image not found: ${this.alt || this.src}`
+      figure.textContent = `Not found: ${this.alt || decodeURIComponent(this.src).replace('library-file://library/', '')}`
       view.requestMeasure()
     })
-    figure.append(image)
+    figure.append(media)
     if (this.alt) {
       const caption = document.createElement('span')
       caption.className = 'md-caption'
@@ -91,8 +108,8 @@ class Picture extends WidgetType {
     }
     return figure
   }
-  ignoreEvent(): boolean {
-    return false
+  ignoreEvent(event: Event): boolean {
+    return event.target instanceof HTMLMediaElement // Its own buttons work; the caption and edges still lead to the text.
   }
 }
 
@@ -211,8 +228,9 @@ interface Built {
   atomic: DecorationSet
 }
 
-function build(view: EditorView, folder: string): Built {
+function build(view: EditorView): Built {
   const { state } = view
+  const folder = state.facet(postFolder)
   const { doc } = state
   const active = (from: number, to: number): boolean => view.hasFocus && touches(state, from, to)
   const activeLines = (from: number, to: number): boolean => view.hasFocus && touchesLines(state, from, to)
@@ -240,8 +258,22 @@ function build(view: EditorView, folder: string): Built {
     return numbers.get(item.from)!
   }
 
+  // Tables and HTML already have something in their place.
+  const blocks = state.field(blockPreview)
+  const covered = (from: number, to: number): boolean => {
+    let found = false
+    blocks.between(from, to, (start, end, value) => {
+      if (value.spec.widget && start <= from && end >= to) found = true
+    })
+    return found
+  }
+
+  let whole = 0 // Everything up to here is inside a video or the like that is already shown.
+
   const visit = (node: SyntaxNodeRef): boolean | void => {
     const { name, from, to } = node
+    if (node.node.parent?.name === 'Document' && covered(from, to)) return false
+    if (from < whole) return false
 
     const heading = /^(?:ATX|Setext)Heading(\d)$/.exec(name)
     if (heading) {
@@ -297,7 +329,7 @@ function build(view: EditorView, folder: string): Built {
         const url = node.node.getChild('URL')
         if (!url || active(from, to) || doc.lineAt(from).number !== doc.lineAt(to).number) return false
         const alt = /^!\[([^\]]*)\]/.exec(doc.sliceString(from, to))?.[1] ?? ''
-        const src = resolveImage(doc.sliceString(url.from, url.to), folder)
+        const src = mediaUrl(doc.sliceString(url.from, url.to), folder)
         replace(from, to, Decoration.replace({ widget: new Picture(src, alt) }))
         return false
       }
@@ -373,6 +405,53 @@ function build(view: EditorView, folder: string): Built {
       }
       case 'Table':
         return false
+      case 'Escape':
+        if (!active(from, to)) replace(from, from + 1)
+        return
+      case 'Comment':
+      case 'CommentBlock':
+        out.push(Decoration.mark({ class: 'md-comment' }).range(from, to))
+        return false
+      case 'HTMLTag': {
+        const source = doc.sliceString(from, to)
+        const tag = /^<([a-z][\w-]*)/i.exec(source)?.[1].toLowerCase()
+        if (!tag) return // A closing tag is dealt with along with its opening one.
+        if (tag === 'br' && !active(from, to)) replace(from, to, to === doc.lineAt(to).to ? hidden : Decoration.replace({ widget: new Break() }))
+        if (tag === 'img' && !active(from, to)) replace(from, to, Decoration.replace({ widget: new Html(source, folder, true) }))
+
+        let end: SyntaxNode | null = null
+        for (let next = node.node.nextSibling, depth = 0; next; next = next.nextSibling) {
+          if (next.name !== 'HTMLTag') continue
+          const other = /^<(\/?)([a-z][\w-]*)/i.exec(doc.sliceString(next.from, next.to))
+          if (other?.[2].toLowerCase() !== tag) continue
+          if (!other[1]) depth++
+          else if (depth-- === 0) {
+            end = next
+            break
+          }
+        }
+        if (!end) return
+        const editing = active(from, end.to)
+        if (tag === 'video' || tag === 'audio' || tag === 'picture') {
+          if (editing || doc.lineAt(from).number !== doc.lineAt(end.to).number) return
+          whole = Math.max(whole, end.to)
+          replace(from, end.to, Decoration.replace({ widget: new Html(doc.sliceString(from, end.to), folder, true) }))
+          return
+        }
+        const href = tag === 'a' && /\shref=(?:"([^"]*)"|'([^']*)')/i.exec(source)
+        if (tag !== 'a' && !(tag in INLINE_TAGS)) return // Not a tag we know, so it may just be words in angle brackets.
+        if (to < end.from) {
+          const address = href ? href[1] ?? href[2] : ''
+          const style = textStyle(source)
+          const attributes: Record<string, string> = { ...(style && { style }), ...(address && { 'data-href': address, title: address }) }
+          out.push(Decoration.mark({ tagName: tag === 'a' || tag === 'q' ? 'span' : tag, class: href ? 'md-link' : INLINE_TAGS[tag] || 'md-tag', attributes }).range(to, end.from))
+        }
+        if (!editing) {
+          replace(from, to)
+          replace(end.from, end.to)
+        }
+        return
+      }
     }
   }
 
@@ -386,7 +465,7 @@ function build(view: EditorView, folder: string): Built {
         const inside = syntaxTree(state).resolveInner(row.from, 1)
         let code = false
         for (let up: typeof inside | null = inside; up; up = up.parent) if (up.name === 'FencedCode') code = true
-        if (!code) out.push(line('md-gap').range(row.from))
+        if (!code && !covered(row.from, row.to)) out.push(line('md-gap').range(row.from))
       }
       at = row.to + 1
     }
@@ -403,60 +482,103 @@ function build(view: EditorView, folder: string): Built {
   return { all: Decoration.set(unique(out), true), atomic: Decoration.set(unique(atomic), true) }
 }
 
-function inlinePreview(folder: string): Extension {
-  return ViewPlugin.fromClass(
-    class {
-      built: Built
-      constructor(view: EditorView) {
-        this.built = build(view, folder)
+const inlinePreview = ViewPlugin.fromClass(
+  class {
+    built: Built
+    constructor(view: EditorView) {
+      this.built = build(view)
+    }
+    update(update: ViewUpdate): void {
+      if (
+        update.docChanged || update.selectionSet || update.viewportChanged || update.focusChanged
+        || syntaxTree(update.startState) !== syntaxTree(update.state)
+        || update.startState.facet(postFolder) !== update.state.facet(postFolder)
+      ) {
+        this.built = build(update.view)
       }
-      update(update: ViewUpdate): void {
-        if (
-          update.docChanged || update.selectionSet || update.viewportChanged || update.focusChanged
-          || syntaxTree(update.startState) !== syntaxTree(update.state)
-        ) {
-          this.built = build(update.view, folder)
-        }
-      }
-    },
-    {
-      decorations: (plugin) => plugin.built.all,
-      provide: (plugin) => EditorView.atomicRanges.of((view) => view.plugin(plugin)?.built.atomic ?? Decoration.none),
-    },
-  )
-}
+    }
+  },
+  {
+    decorations: (plugin) => plugin.built.all,
+    provide: (plugin) => EditorView.atomicRanges.of((view) => view.plugin(plugin)?.built.atomic ?? Decoration.none),
+  },
+)
 
-/** Tables replace whole lines, which CodeMirror only allows from a state field. */
-const tables = StateField.define<DecorationSet>({
-  create: buildTables,
+const setFocus = StateEffect.define<boolean>()
+
+/** Whether someone is writing. A post that was only just opened shows everything rendered, wherever its cursor is. */
+const focused = StateField.define<boolean>({
+  create: () => false,
+  update: (value, tr) => tr.effects.reduce((now, effect) => (effect.is(setFocus) ? effect.value : now), value),
+  provide: () => EditorView.focusChangeEffect.of((_state, focusing) => setFocus.of(focusing)),
+})
+
+/** Tables and HTML replace whole lines, which CodeMirror only allows from a state field. */
+const blockPreview = StateField.define<DecorationSet>({
+  create: buildBlocks,
   update(value, tr) {
     const changed = tr.docChanged || tr.selection || syntaxTree(tr.startState) !== syntaxTree(tr.state)
-    return changed ? buildTables(tr.state) : value
+      || tr.startState.field(focused) !== tr.state.field(focused) || tr.startState.facet(postFolder) !== tr.state.facet(postFolder)
+    return changed ? buildBlocks(tr.state) : value
   },
   provide: (field) => EditorView.decorations.from(field),
 })
 
-function buildTables(state: EditorState): DecorationSet {
+function buildBlocks(state: EditorState): DecorationSet {
   const out: Range<Decoration>[] = []
-  syntaxTree(state).iterate({
-    enter(node) {
-      if (node.name === 'Document') return
-      // Only top-level tables; one inside a list or quote stays as text.
-      if (node.name === 'Table') {
-        const from = state.doc.lineAt(node.from).from
-        const to = state.doc.lineAt(node.to).to
-        if (touches(state, from, to)) {
-          for (let at = from; at <= to; at = state.doc.lineAt(at).to + 1) out.push(line('md-table-source').range(state.doc.lineAt(at).from))
-        } else {
-          out.push(Decoration.replace({ widget: new Table(state.sliceDoc(from, to)), block: true }).range(from, to))
-        }
-      }
-      return false
-    },
-  })
+  const editing = (from: number, to: number): boolean => state.field(focused) && touches(state, from, to)
+  const show = (from: number, to: number, widget: WidgetType | null, name = 'md-source'): void => {
+    if (widget && !editing(from, to)) {
+      out.push(Decoration.replace({ widget, block: true }).range(from, to))
+      return
+    }
+    for (let at = from; at <= to; ) {
+      const row = state.doc.lineAt(at)
+      out.push(line(`${name}${at === from ? ' md-source-top' : ''}${row.to === to ? ' md-source-end' : ''}`).range(row.from))
+      at = row.to + 1
+    }
+  }
+  const html = htmlRegions(state)
+  for (const { from, to } of html) {
+    const source = state.sliceDoc(from, to)
+    show(from, to, showsSomething(source) ? new Html(source, state.facet(postFolder)) : null, 'md-source md-html-source')
+  }
+  // Only top-level tables; one inside a list or quote stays as text.
+  for (const { from, to } of syntaxTree(state).topNode.getChildren('Table')) {
+    if (html.some((region) => region.from <= from && region.to >= to)) continue
+    const [start, end] = [state.doc.lineAt(from).from, state.doc.lineAt(to).to]
+    show(start, end, new Table(state.sliceDoc(start, end)))
+  }
   return Decoration.set(out, true)
 }
 
-export function livePreview(folder: string): Extension {
-  return [inlinePreview(folder), tables]
+/** The arrow keys go into a table or some HTML like they would into any other line, instead of jumping over it. */
+function stepInto(view: EditorView, down: boolean): boolean {
+  const { main } = view.state.selection
+  if (!main.empty) return false
+  const { doc } = view.state
+  const here = doc.lineAt(main.head)
+  const next = here.number + (down ? 1 : -1)
+  if (next < 1 || next > doc.lines) return false
+  // On a line that wraps, only its last row leads down and its first one up.
+  const at = view.coordsAtPos(main.head)
+  const edge = view.coordsAtPos(down ? here.to : here.from)
+  if (!at || !edge || Math.abs(at.top - edge.top) > 4) return false
+  const target = doc.line(next)
+  let found = false
+  view.state.field(blockPreview).between(target.from, target.to, (from, to, value) => {
+    if (value.spec.widget && from <= target.from && to >= target.to) found = true
+  })
+  if (found) view.dispatch({ selection: { anchor: down ? target.from : target.to }, scrollIntoView: true, userEvent: 'select' })
+  return found
 }
+
+export const livePreview: Extension = [
+  focused,
+  blockPreview,
+  inlinePreview,
+  Prec.high(keymap.of([
+    { key: 'ArrowDown', run: (view) => stepInto(view, true) },
+    { key: 'ArrowUp', run: (view) => stepInto(view, false) },
+  ])),
+]

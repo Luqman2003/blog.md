@@ -1,10 +1,14 @@
-import { randomBytes } from 'node:crypto'
-import { constants, promises as fs } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
+import { constants, createReadStream, promises as fs } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import { promisify } from 'node:util'
+import { ASSETS, relink, TEXT_FILE } from '../shared/files'
 import { fileNameFrom } from '../shared/text'
 import type { TreeNode, WriteResult } from '../shared/types'
 
-const TEXT_FILE = /\.(md|markdown|mdx|txt)$/i
 const SKIP = new Set(['node_modules'])
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
@@ -43,7 +47,10 @@ export class Library {
         const full = path.join(folder, entry.name)
         const base = { name: entry.name, path: this.relative(full) }
         if (entry.isDirectory()) {
-          return { ...base, kind: 'folder', children: await this.list(full).catch(() => []) }
+          const children = await this.list(full).catch(() => [])
+          // Photos and the like for the posts beside it: nothing in there to open or write in.
+          if (entry.name === ASSETS && !children.length) return null
+          return { ...base, kind: 'folder', children }
         }
         return entry.isFile() && TEXT_FILE.test(entry.name) ? { ...base, kind: 'file' } : null
       }),
@@ -181,7 +188,67 @@ export class Library {
     this.assertNotRoot(source)
     const directory = await this.resolve(folder)
     if (within(source, directory)) throw new Error('A folder can’t go inside itself.')
-    return this.relocate(source, path.join(directory, path.basename(source)))
+    const before = this.relative(source)
+    const after = await this.relocate(source, path.join(directory, path.basename(source)))
+    await this.relinkAll(before, after)
+    return after
+  }
+
+  /** Posts point at their photos and files from where they are, so those addresses change when a post moves. */
+  private async relinkAll(from: string, to: string): Promise<void> {
+    const moved = async (file: string): Promise<string | null> => {
+      const now = file === from || file.startsWith(`${from}/`) ? to + file.slice(from.length) : file
+      return this.resolve(now).then((full) => fs.access(full)).then(() => now, () => null)
+    }
+    const visit = async (file: string): Promise<void> => {
+      const text = await this.read(file)
+      const next = await relink(text, folderOf(from + file.slice(to.length)), folderOf(file), moved)
+      if (next !== text) await this.write(file, next, text)
+    }
+    const walk = async (nodes: TreeNode[]): Promise<void> => {
+      for (const node of nodes) await (node.children ? walk(node.children) : visit(node.path).catch(() => {}))
+    }
+    // The move itself is done; a post that can't be read or written just keeps its old addresses.
+    if (TEXT_FILE.test(to)) await visit(to).catch(() => {})
+    else await walk(await this.list(path.join(this.root, to)).catch(() => []))
+  }
+
+  /**
+   * Copies a file into the assets folder beside the posts in `folder`, and returns where it is.
+   * A file that is already in the library stays where it is.
+   */
+  async addFile(folder: string, name: string, source: string | Uint8Array): Promise<string> {
+    if (typeof source === 'string') {
+      const [root, real] = await Promise.all([fs.realpath(this.root), fs.realpath(source)])
+      if (!(await fs.stat(real)).isFile()) throw new Error(`“${name}” is a folder. Only files can go in a post.`)
+      if (within(root, real)) return path.relative(root, real).split(path.sep).join('/')
+    }
+    const photo = /\.(heic|heif|tiff?)$/i.test(name) ? await toJpeg(source) : null
+    try {
+      return await this.copyIn(folder, photo ? name.replace(/\.\w+$/, '.jpg') : name, photo ?? source)
+    } finally {
+      if (photo) await fs.rm(path.dirname(photo), { recursive: true, force: true })
+    }
+  }
+
+  private async copyIn(folder: string, name: string, source: string | Uint8Array): Promise<string> {
+    const clean = fileNameFrom(name.normalize('NFC'))
+    const extension = path.extname(clean).toLowerCase()
+    // Spaces and brackets have to be escaped in markdown, which makes a post hard to read.
+    const base = path.basename(clean, path.extname(clean)).replace(/[\s()[\]{}<>#%&'"`]+/g, '-').replace(/^-+|-+$/g, '') || 'file'
+    const directory = await this.resolve(path.posix.join(folder, ASSETS))
+    await fs.mkdir(directory, { recursive: true })
+    for (let n = 1; ; n++) {
+      const full = path.join(directory, `${base}${n > 1 ? `-${n}` : ''}${extension}`)
+      try {
+        if (typeof source === 'string') await fs.copyFile(source, full, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE)
+        else await fs.writeFile(full, source, { flag: 'wx' })
+        return this.relative(full)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+        if (await sameContent(source, full)) return this.relative(full)
+      }
+    }
   }
 
   private async relocate(source: string, target: string): Promise<string> {
@@ -203,9 +270,41 @@ export class Library {
   }
 }
 
+const folderOf = (file: string): string => file.split('/').slice(0, -1).join('/')
+
 /** A file's number on its disk, which stays the same when it is renamed. */
 const identify = (full: string): Promise<string | null> =>
   fs.stat(full, { bigint: true }).then(({ dev, ino }) => `${dev}:${ino}`, () => null)
+
+async function sameContent(source: string | Uint8Array, full: string): Promise<boolean> {
+  const stat = await fs.stat(full)
+  const size = typeof source === 'string' ? (await fs.stat(source)).size : source.length
+  if (!stat.isFile() || stat.size !== size) return false
+  const hash = async (from: string | Uint8Array): Promise<string> => {
+    const sum = createHash('sha256')
+    if (typeof from === 'string') await pipeline(createReadStream(from), sum)
+    else sum.update(from)
+    return sum.digest('hex')
+  }
+  return (await hash(source)) === (await hash(full))
+}
+
+/** iPhones take photos in a format browsers can't show. macOS can convert them; elsewhere they stay as they are. */
+async function toJpeg(source: string | Uint8Array): Promise<string | null> {
+  if (process.platform !== 'darwin') return null
+  const directory = await fs.mkdtemp(path.join(tmpdir(), 'blog-photo-'))
+  const result = path.join(directory, 'photo.jpg')
+  try {
+    let input = source
+    if (typeof input !== 'string') await fs.writeFile((input = path.join(directory, 'original')), source)
+    await promisify(execFile)('/usr/bin/sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '90', input, '--out', result])
+    await fs.access(result)
+    return result
+  } catch {
+    await fs.rm(directory, { recursive: true, force: true })
+    return null
+  }
+}
 
 function within(parent: string, child: string): boolean {
   const relative = path.relative(parent, child)

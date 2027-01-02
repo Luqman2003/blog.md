@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { Command, Api } from '../shared/types'
 
 function on(channel: string, fn: (...args: never[]) => void): () => void {
@@ -18,6 +18,12 @@ const api: Api = {
   rename: (path, name) => ipcRenderer.invoke('library:rename', path, name),
   move: (path, folder) => ipcRenderer.invoke('library:move', path, folder),
   trash: (path, kind) => ipcRenderer.invoke('library:trash', path, kind),
+  addFile: async (folder, file) => {
+    // Something copied from a browser or a screenshot isn't on disk yet, so its contents go along instead.
+    const source = webUtils.getPathForFile(file) || new Uint8Array(await file.arrayBuffer())
+    return ipcRenderer.invoke('library:add-file', folder, file.name, source)
+  },
+  openFile: (path) => ipcRenderer.invoke('library:open-file', path),
   reveal: (path) => ipcRenderer.invoke('library:reveal', path),
   chooseRoot: () => ipcRenderer.invoke('library:choose'),
   getSettings: () => ipcRenderer.invoke('settings:get'),

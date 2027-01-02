@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { composePost, getMeta, parsePost, setMeta, type Post } from '../../shared/frontmatter'
+import { embed, resolveAddress, TEXT_FILE } from '../../shared/files'
 import { fileNameFrom } from '../../shared/text'
 import type { Settings, TreeNode } from '../../shared/types'
 
@@ -17,6 +18,7 @@ interface OnDisk {
   crlf: boolean
 }
 
+const folderOf = (path: string): string => path.split('/').slice(0, -1).join('/')
 const inside = (path: string, folder: string): boolean => path === folder || path.startsWith(`${folder}/`)
 /** Whether a file is still named after this title, give or take the number that keeps names apart. */
 const namedAfter = (title: string, path: string): boolean => {
@@ -50,16 +52,17 @@ export function useLibrary(initial: Settings) {
   /** The title the open file was last seen or named with. */
   const titled = useRef('')
 
+  const report = useCallback((reason: unknown): undefined => {
+    const message = reason instanceof Error ? reason.message : String(reason)
+    setError(message.replace(/^Error invoking remote method '[^']*': (?:Error: )?/, ''))
+  }, [])
+
   /** Runs file operations one at a time so a save can never race a rename or a move. */
   const serial = useCallback(<T>(work: () => Promise<T>): Promise<T | undefined> => {
-    const run = queue.current.then(work).catch((reason: unknown) => {
-      const message = reason instanceof Error ? reason.message : String(reason)
-      setError(message.replace(/^Error invoking remote method '[^']*': (?:Error: )?/, ''))
-      return undefined
-    })
+    const run = queue.current.then(work).catch(report)
     queue.current = run
     return run
-  }, [])
+  }, [report])
 
   const show = useCallback((path: string, raw: string) => {
     const crlf = raw.includes('\r\n')
@@ -179,13 +182,41 @@ export function useLibrary(initial: Settings) {
   const relocate = useCallback((from: string, work: () => Promise<string>) => serial(async () => {
     if (open.current && inside(open.current.path, from) && !(await saveNow())) return
     const to = await work()
+    const current = open.current
+    if (current && inside(current.path, from) && !dirty.current) {
+      // Moving a post rewrites the addresses of its photos and files.
+      const path = to + current.path.slice(from.length)
+      const text = await window.api.read(path)
+      if (text !== disk.current.text && !dirty.current) show(path, text)
+    }
     follow(from, to)
+    if (open.current) void window.api.setSettings({ lastFile: open.current.path })
     await refresh()
     return to
-  }), [serial, saveNow, follow, refresh])
+  }), [serial, saveNow, follow, show, refresh])
 
   const rename = useCallback((path: string, name: string) => relocate(path, () => window.api.rename(path, name)), [relocate])
   const move = useCallback((path: string, folder: string) => relocate(path, () => window.api.move(path, folder)), [relocate])
+
+  // Not one of the serial operations: copying a long video mustn't hold up saving.
+  const addFile = useCallback(async (file: File): Promise<string | undefined> => {
+    const post = open.current
+    if (!post) return
+    try {
+      const path = await window.api.addFile(folderOf(post.path), file)
+      if (open.current?.id === post.id) return embed(path, folderOf(open.current.path), file.name)
+    } catch (reason) {
+      report(reason)
+    }
+  }, [report])
+
+  /** Follows a link in the open post: to another post, a file in the library, or the web. */
+  const followLink = useCallback((address: string) => {
+    const path = open.current && resolveAddress(address, folderOf(open.current.path))
+    if (!path) void window.api.openExternal(address)
+    else if (TEXT_FILE.test(path.replace(/#.*$/, ''))) void openFile(path.replace(/#.*$/, ''))
+    else void window.api.openFile(path).catch(report)
+  }, [openFile, report])
 
   const trash = useCallback((node: TreeNode) => serial(async () => {
     const holdsOpen = open.current && inside(open.current.path, node.path)
@@ -292,6 +323,6 @@ export function useLibrary(initial: Settings) {
   return {
     tree, post, conflict, missing, error,
     clearError: () => setError(null),
-    openFile, create, createFolder, rename, move, trash, edit, editMeta, nameAfterTitle, resolveConflict, resolveMissing, chooseRoot, save,
+    openFile, addFile, followLink, create, createFolder, rename, move, trash, edit, editMeta, nameAfterTitle, resolveConflict, resolveMissing, chooseRoot, save,
   }
 }

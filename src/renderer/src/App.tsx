@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { kindOf } from '../../shared/files'
 import { composePost, getMeta } from '../../shared/frontmatter'
 import { STYLES, styleNamed } from '../../shared/styles'
 import { countWords, minutesToRead, outline } from '../../shared/text'
@@ -269,7 +270,33 @@ export function App({ initial }: { initial: Settings }) {
         )}
       </aside>
 
-      <main className="page" ref={page} onScroll={onScroll}>
+      <main
+        className="page"
+        ref={page}
+        onScroll={onScroll}
+        // Caught before the editor sees them, which would paste in the contents of a dropped text file.
+        onDragOverCapture={(event) => {
+          if (!post || !event.dataTransfer.types.includes('Files')) return
+          event.preventDefault()
+          event.stopPropagation()
+          event.dataTransfer.dropEffect = 'copy'
+          editor.current?.aim(event.clientY)
+        }}
+        onDragLeave={(event) => event.currentTarget.contains(event.relatedTarget as Node) || editor.current?.aim(null)}
+        onDropCapture={(event) => {
+          editor.current?.aim(null)
+          if (!post) return
+          const files = [...event.dataTransfer.files]
+          const address = event.dataTransfer.getData('text/uri-list')
+          // Some browsers only hand over the address of a picture.
+          const picture = !files.length && /^https:\/\//.test(address) && kindOf(address.replace(/[?#].*$/, '')) === 'image'
+          if (!files.length && !picture) return
+          event.preventDefault()
+          event.stopPropagation()
+          if (picture) editor.current?.insertText(`![](${address})`, event.clientY)
+          else void editor.current?.insertFiles(files, event.clientY)
+        }}
+      >
         {post ? (
           <article key={post.id}>
             {post.meta ? (
@@ -294,6 +321,8 @@ export function App({ initial }: { initial: Settings }) {
               placeholder={hint}
               deleteLocked={deleteLocked}
               onChange={(text) => library.edit({ body: text })}
+              addFile={library.addFile}
+              onLink={library.followLink}
             />
           </article>
         ) : (

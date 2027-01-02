@@ -4,6 +4,7 @@ import { syntaxTree } from '@codemirror/language'
 import { EditorSelection, type ChangeSet, type ChangeSpec, type EditorState, type SelectionRange, type StateCommand, type Transaction } from '@codemirror/state'
 import type { KeyBinding } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
+import { htmlRegions } from './html'
 import { itemAbove, itemAt, nest, parse, renumber, sibling, unnest, type Item } from './lists'
 
 /** What the keys do while writing markdown. */
@@ -12,9 +13,10 @@ type Dispatch = (tr: Transaction) => void
 
 const inCode = (state: EditorState, pos: number): boolean => {
   for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
-    if (node.name === 'FencedCode' || node.name === 'CodeBlock') return true
+    if (node.name === 'FencedCode' || node.name === 'CodeBlock' || node.name === 'HTMLBlock') return true
   }
-  return false
+  // An empty line in the middle of some HTML is not part of it in markdown, but it is to whoever is typing there.
+  return !state.doc.lineAt(pos).text.trim() && htmlRegions(state).some(({ from, to }) => from <= pos && to >= pos)
 }
 
 const TASK = /^\[[ xX]\][ \t]?/

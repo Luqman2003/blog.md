@@ -110,3 +110,34 @@ it('treats a file saved by replacing it as the same file', async () => {
   expect(await library.find('a.md')).toBe('a.md')
   expect(await library.write('a.md', 'mine', 'one')).toEqual({ ok: false, diskText: 'theirs' })
 })
+
+it('copies a file in beside the post, once, under a name that is easy to link', async () => {
+  const photo = path.join(base, 'My (best) photo.PNG')
+  await fs.writeFile(photo, 'pixels')
+  expect(await library.addFile('posts', 'My (best) photo.PNG', photo)).toBe('posts/assets/My-best-photo.png')
+  expect(await library.addFile('posts', 'My (best) photo.PNG', photo)).toBe('posts/assets/My-best-photo.png')
+  expect(await library.addFile('posts', 'My (best) photo.PNG', new TextEncoder().encode('others'))).toBe('posts/assets/My-best-photo-2.png')
+  expect(await fs.readFile(path.join(root, 'posts/assets/My-best-photo-2.png'), 'utf8')).toBe('others')
+  expect(await fs.readFile(photo, 'utf8')).toBe('pixels')
+  // Nothing to write in there, so it stays out of the tree.
+  expect((await library.list())[0].children).toEqual([])
+})
+
+it('links a file that is already in the library where it is, and refuses folders', async () => {
+  await fs.writeFile(path.join(root, 'posts/map.png'), 'x')
+  expect(await library.addFile('', 'map.png', path.join(root, 'posts/map.png'))).toBe('posts/map.png')
+  await expect(library.addFile('', 'posts', path.join(root, 'posts'))).rejects.toThrow('is a folder')
+  await expect(library.addFile('..', 'a.png', new Uint8Array(1))).rejects.toThrow('outside your library')
+})
+
+it('keeps photos attached when a post or its folder moves', async () => {
+  await library.addFile('', 'a.png', new Uint8Array(1))
+  await library.addFile('posts', 'b.png', new Uint8Array(2))
+  await fs.writeFile(path.join(root, 'a.md'), '![](assets/a.png)\r\n')
+  await fs.writeFile(path.join(root, 'posts/b.md'), '![](assets/b.png) ![](../assets/a.png)')
+  await fs.mkdir(path.join(root, 'old'))
+  await library.move('a.md', 'old')
+  expect(await library.read('old/a.md')).toBe('![](../assets/a.png)\r\n')
+  await library.move('posts', 'old')
+  expect(await library.read('old/posts/b.md')).toBe('![](assets/b.png) ![](../../assets/a.png)')
+})

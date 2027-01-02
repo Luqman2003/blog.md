@@ -67,10 +67,10 @@
 [data-style='medium'] .editor .cm-scroller { font-family: var(--serif); letter-spacing: -0.003em; }
 [data-style='medium'] .editor .md-gap { line-height: 32px; }
 [data-style='medium'] .editor .md-h { font-family: var(--sans); letter-spacing: -0.016em; }
-[data-style='medium'] .editor .cm-line.md-h1 { font: 700 1.6em/1.2 var(--sans); padding: 28px 0 0; }
-[data-style='medium'] .editor .cm-line.md-h2 { font: 600 1.2em/1.25 var(--sans); text-transform: none; padding: 22px 0 0; }
-[data-style='medium'] .editor .cm-line.md-h3 { font: 600 1em/1.3 var(--sans); padding: 14px 0 0; }
-[data-style='medium'] .editor .cm-line.md-first { padding-top: 0; }
+[data-style='medium'] .editor .md-h.md-h1 { font: 700 1.6em/1.2 var(--sans); padding: 28px 0 0; }
+[data-style='medium'] .editor .md-h.md-h2 { font: 600 1.2em/1.25 var(--sans); text-transform: none; padding: 22px 0 0; }
+[data-style='medium'] .editor .md-h.md-h3 { font: 600 1em/1.3 var(--sans); padding: 14px 0 0; }
+[data-style='medium'] .editor .md-h.md-first { padding-top: 0; }
 /* A heading sits right on top of its paragraph, so the gap after it is small. */
 [data-style='medium'] .editor .md-h + .md-gap { line-height: 8px; }
 [data-style='medium'] .md-strong { font-weight: 700; }

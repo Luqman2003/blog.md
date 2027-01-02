@@ -6,10 +6,10 @@
 
 /* Headings share the mono face; H2 shouts, H3 doesn't. */
 .md-h { font-family: var(--mono); font-weight: 500; font-size: 0.875em; letter-spacing: 0.02em; line-height: 1.5; color: var(--ink); }
-.editor .cm-line.md-h { padding: 22px 0 6px; }
-.editor .cm-line.md-h1 { font: 500 1.67em/1.2 var(--sans); letter-spacing: 0; padding-top: 30px; }
-.editor .cm-line.md-h2 { text-transform: uppercase; padding-top: 40px; }
-.editor .cm-line.md-first { padding-top: 0; }
+.editor .md-h.md-h { padding: 22px 0 6px; }
+.editor .md-h.md-h1 { font: 500 1.67em/1.2 var(--sans); letter-spacing: 0; padding-top: 30px; }
+.editor .md-h.md-h2 { text-transform: uppercase; padding-top: 40px; }
+.editor .md-h.md-first { padding-top: 0; }
 .md-h4, .md-h5, .md-h6 { color: var(--ink-2); }
 .editor .md-gap { line-height: 14px; }
 
@@ -51,7 +51,8 @@
 .md-code-header button:hover { color: var(--ink); }
 
 .md-figure { display: block; border: 1px solid var(--line-soft); }
-.md-figure img { display: block; width: 100%; }
+.md-figure :is(img, video) { display: block; width: 100%; }
+.md-figure audio { display: block; width: 100%; padding: 10px; }
 .md-caption { display: block; padding: 10px 16px; font-size: 0.875em; line-height: 1.6; color: var(--ink-3); border-top: 1px solid var(--line-soft); }
 .md-figure.missing { padding: 16px; font: 0.75em var(--mono); color: var(--ink-3); }
 
@@ -63,7 +64,55 @@
 }
 .md-table td { font-size: 0.875em; line-height: 1.5; padding: 8px 16px; }
 .md-table tr + tr td { border-top: 1px solid var(--line-soft); }
-.editor .md-table-source { font: 0.75em/1.75 var(--mono); }
+.editor .md-source { font: 0.75em/1.75 var(--mono); }
+
+/* HTML, drawn by the browser but dressed like the markdown around it. Nothing in it can leave its box. */
+.md-html { position: relative; display: flow-root; contain: layout paint; min-height: 1.7em; white-space: normal; cursor: text; }
+.md-html :where(h1, h2, h3, h4, h5, h6, p, ul, ol, dl, dd, figure, blockquote, pre) { margin: 0; }
+.md-html :where(p, ul, ol, dl, blockquote, pre, table, details, figure, .md-table, div) + :where(p, ul, ol, dl, blockquote, pre, table, details, figure, .md-table, div) { margin-top: 0.8em; }
+.md-html :where(h1, h2, h3, h4, h5, h6, summary) + * { margin-top: 0.5em; }
+.editor .md-html > .md-h:first-child, .editor .md-html > :first-child > .md-h:first-child { padding-top: 0; }
+.md-html :where(ul, ol) { padding-left: 1.4em; }
+.md-html :where(img, video), .md-html-inline :where(img, video) { max-width: 100%; vertical-align: middle; }
+:is(.md-html, .md-html-inline) :is(img, video)[width][height] { height: auto; }
+.md-html hr { height: 0; border-width: 1px 0 0; }
+.md-html summary { cursor: pointer; color: var(--ink); }
+.md-html pre { font: 0.75em/1.75 var(--mono); padding: 14px 16px; background: var(--bg-raised); border: 1px solid var(--line-soft); overflow-x: auto; }
+.md-html pre code { font: inherit; }
+.md-html td:has(> img:only-child) { padding: 8px; }
+.md-html-inline { position: relative; display: inline-block; white-space: normal; max-width: 100%; }
+.md-edit {
+  position: absolute; top: 6px; right: 6px; padding: 3px 7px; opacity: 0; transition: opacity 0.15s;
+  font: 11px/1.4 var(--mono); color: var(--ink-3); background: var(--bg-raised); border: 1px solid var(--line);
+}
+:hover > .md-edit, .md-edit:focus-visible { opacity: 1; }
+.md-edit:hover { color: var(--ink); }
+/* A picture is its own button. */
+.md-html-inline:has(> img) > .md-edit { display: none; }
+.md-missing { display: inline-block; padding: 8px 12px; border: 1px dashed var(--line); font: 12px/1.5 var(--mono); color: var(--ink-3); }
+.md-kbd { font: 0.75em/1.6 var(--mono); color: var(--ink); padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; background: var(--bg-raised); }
+.md-mark { color: inherit; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.md-comment { color: var(--ink-4); }
+:is(.md-tag, .md-html) :is(sub, sup), :is(sub, sup).md-tag { line-height: 0; }
+
+/* While it is being edited, HTML sits in the same panel as code. */
+.editor .md-html-source { padding: 0 16px; background: var(--bg-raised); border: solid var(--line-soft); border-width: 0 1px; }
+.editor .md-html-source.md-source-top { padding-top: 12px; border-top-width: 1px; }
+.editor .md-html-source.md-source-end { padding-bottom: 12px; border-bottom-width: 1px; }
+
+.editor .md-html-source:is(.md-li, .md-li-more) { --lead: 16px; padding-left: calc(var(--lead) + var(--depth) * 1.25em + var(--step)); }
+
+/* Where a dropped file will go. */
+.editor { position: relative; }
+.drop-line { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--accent); pointer-events: none; z-index: 1; }
+
+/* The "/" menu */
+.editor .cm-tooltip.cm-tooltip-autocomplete { background: var(--bg-raised); border: 1px solid var(--line); padding: 6px; }
+.editor .cm-tooltip.cm-tooltip-autocomplete > ul { font: 15px/1.5 var(--sans); max-height: 340px; min-width: 232px; scrollbar-width: thin; }
+.editor .cm-tooltip.cm-tooltip-autocomplete > ul > li { display: flex; justify-content: space-between; gap: 24px; padding: 4px 10px; color: var(--ink-2); }
+.editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--ink); }
+.editor .cm-completionMatchedText { text-decoration: none; color: var(--accent); }
+.editor .cm-completionDetail { margin: 0; font: 12px/1.9 var(--mono); color: var(--ink-3); }
 
 /* Find */
 .editor .cm-panels { position: sticky; top: 0; background: var(--bg-raised); color: var(--ink-2); border: 1px solid var(--line-soft); z-index: 2; }

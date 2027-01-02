@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, screen, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, protocol, screen, shell } from 'electron'
 import type { Command, MenuItem, Settings, TreeNode } from '../shared/types'
 import { styleNamed } from '../shared/styles'
 import colorDark from './icons/color-dark.png?asset'
@@ -9,16 +8,18 @@ import colorLight from './icons/color-light.png?asset'
 import monoDark from './icons/mono-dark.png?asset'
 import monoLight from './icons/mono-light.png?asset'
 import { canWrite, Library } from './library'
+import { serveFile } from './media'
 import { adoptSettings, SettingsFile } from './settings'
 import { WELCOME } from './welcome'
 
 const isMac = process.platform === 'darwin'
-const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i
+/** Files another app may open straight from a post. Anything else, which could be a program, is only shown in its folder. */
+const OPENABLE = /\.(pdf|png|jpe?g|gif|webp|avif|svg|heic|tiff?|mp4|m4v|mov|webm|mp3|m4a|wav|ogg|flac|docx?|xlsx?|pptx?|pages|numbers|key|csv|txt|md|rtf|json|zip|epub)$/i
 
 // Tests point these at a throwaway folder so they never see real writing.
 if (process.env.BLOG_USER_DATA) app.setPath('userData', process.env.BLOG_USER_DATA)
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'library-image', privileges: { secure: true, supportFetchAPI: true } }])
+protocol.registerSchemesAsPrivileged([{ scheme: 'library-file', privileges: { secure: true, supportFetchAPI: true, stream: true } }])
 
 let window: BrowserWindow | null = null
 let settings: SettingsFile
@@ -204,6 +205,13 @@ function handleIpc(): void {
   ipcMain.handle('library:create-folder', (_e, parent: string, name: string) => library.createFolder(parent, name))
   ipcMain.handle('library:rename', (_e, from: string, name: string) => library.rename(from, name))
   ipcMain.handle('library:move', (_e, from: string, folder: string) => library.move(from, folder))
+  ipcMain.handle('library:add-file', (_e, folder: string, name: string, source: string | Uint8Array) => library.addFile(folder, name, source))
+  ipcMain.handle('library:open-file', async (_e, file: string) => {
+    const full = await library.resolve(file)
+    if (!existsSync(full)) throw new Error(`“${path.basename(full)}” isn’t in your library any more.`)
+    if (OPENABLE.test(full)) await shell.openPath(full)
+    else shell.showItemInFolder(full)
+  })
   ipcMain.handle('library:reveal', async (_e, file: string) => shell.showItemInFolder(await library.resolve(file)))
   ipcMain.handle('library:trash', async (_e, file: string, kind: TreeNode['kind']) => {
     const full = await library.resolve(file)
@@ -282,16 +290,8 @@ if (!process.env.BLOG_USER_DATA && !app.requestSingleInstanceLock()) {
       author: '',
     })
     prepareLibrary()
-    // Images in a post load from the library folder and nowhere else on disk.
-    protocol.handle('library-image', async (request) => {
-      try {
-        const file = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '')
-        if (!IMAGE.test(file)) return new Response(null, { status: 403 })
-        return await net.fetch(pathToFileURL(await library.resolve(file)).href)
-      } catch {
-        return new Response(null, { status: 404 })
-      }
-    })
+    // Photos and videos in a post load from the library folder and nowhere else on disk.
+    protocol.handle('library-file', (request) => serveFile(request, (file) => library.resolve(file)))
     handleIpc()
     buildMenu()
     applyScheme()

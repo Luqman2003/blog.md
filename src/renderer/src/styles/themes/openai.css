@@ -70,10 +70,10 @@
 [data-style='openai'] .editor .cm-scroller { letter-spacing: -0.01em; }
 [data-style='openai'] .editor .md-gap { line-height: 24px; }
 [data-style='openai'] .editor .md-h { font-family: var(--sans); letter-spacing: -0.019em; }
-[data-style='openai'] .editor .cm-line.md-h1 { font: 500 2.3em/1.1 var(--sans); padding: 40px 0 0; }
-[data-style='openai'] .editor .cm-line.md-h2 { font: 500 1.925em/1.19 var(--sans); text-transform: none; padding: 44px 0 0; }
-[data-style='openai'] .editor .cm-line.md-h3 { font: 500 1.5em/1.1 var(--sans); padding: 30px 0 0; }
-[data-style='openai'] .editor .cm-line.md-first { padding-top: 0; }
+[data-style='openai'] .editor .md-h.md-h1 { font: 500 2.3em/1.1 var(--sans); padding: 40px 0 0; }
+[data-style='openai'] .editor .md-h.md-h2 { font: 500 1.925em/1.19 var(--sans); text-transform: none; padding: 44px 0 0; }
+[data-style='openai'] .editor .md-h.md-h3 { font: 500 1.5em/1.1 var(--sans); padding: 30px 0 0; }
+[data-style='openai'] .editor .md-h.md-first { padding-top: 0; }
 [data-style='openai'] .md-strong { font-weight: 700; }
 [data-style='openai'] .editor .md-quote { border-left: 2px solid var(--ink); }
 [data-style='openai'] .md-code { border-radius: 4px; }
