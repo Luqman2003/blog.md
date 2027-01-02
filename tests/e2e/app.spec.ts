@@ -372,8 +372,11 @@ test.describe('photos, files and HTML', () => {
     await expect(page.locator('sub')).toHaveText('2')
     await page.locator('summary').click()
     await expect(page.locator('details')).toHaveAttribute('open')
-    await page.locator('details a').click({ modifiers: ['ControlOrMeta'] })
     expect(await page.locator('.md-html').evaluateAll((all) => all.map((el) => el.querySelectorAll('script, iframe, [onclick], [onerror], [href]').length))).toEqual([0, 0])
+    // With its address taken out there is nothing to follow, so this opens the code like a click anywhere else.
+    await page.locator('details a').click({ modifiers: ['ControlOrMeta'] })
+    await expect(page.locator('.md-html')).toHaveCount(1)
+    await expect(page.locator('.md-html-source').first()).toContainText('<details')
     expect(await page.evaluate(() => 'ran' in window)).toBe(false)
 
     await box.locator('h1').click()
